@@ -457,7 +457,9 @@ function voiceSpeak(text) {
   if (VOICE.online) {
     const edge = VOICE.edge;
     const fail = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.audio = null; VOICE.next = null;
-      if (edge) { if (++VOICE.edgeFails >= 2) VOICE.edgeFailed = true; return; }   // un 2e essai, puis on passe à la voix Google sans rien dire
+      if (edge) { if (++VOICE.edgeFails >= 2) VOICE.edgeFailed = true;
+        try { fetch(a.src).then((r) => r.text().then((t) => console.warn("[Edge TTS] " + r.status + " : " + t))).catch((e) => console.warn("[Edge TTS] injoignable :", e.message)); } catch {}   // affiche la raison dans la console (F12)
+        return; }   // un 2e essai, puis on passe à la voix Google sans rien dire
       if (synth() && voiceFor(text.lang)) { VOICE.onlineFailed = true; voiceMessage("Voix en ligne indisponible : la voix du téléphone est utilisée."); return; } // on continue avec la voix du téléphone
       VOICE.failed = true; voiceMessage("Aucune voix disponible : connectez-vous à Internet ou installez la voix " + { ar: "arabe", fr: "française", en: "anglaise" }[text.lang] + " dans « Synthèse vocale »."); };
     const nx = VOICE.next; VOICE.next = null;
