@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Met à jour automatiquement les numéros ?v=... des scripts (js/xxx.js?v=...) d'après le contenu du fichier.
+Usage : python3 stamp-versions.py   (à lancer avant chaque mise en ligne, dans le dossier du site)
+Un script modifié reçoit ainsi une nouvelle adresse : les navigateurs et le cache du site le rechargent tout de suite."""
+import hashlib, re, pathlib
+root = pathlib.Path(__file__).parent
+pat = re.compile(r'((?:js/)?[\w.-]+\.js)\?v=[\w.-]+')
+for page in ['app.html', 'index.html', 'profile.html'] + [str(p.relative_to(root)) for p in (root / 'js').glob('*.js')]:
+    f = root / page
+    if not f.exists(): continue
+    s = f.read_text(encoding='utf-8')
+    def sub(m):
+        name = m.group(1)
+        t = root / (name if name.startswith('js/') else 'js/' + name)
+        if not t.exists(): return m.group(0)
+        return name + '?v=' + hashlib.md5(t.read_bytes()).hexdigest()[:8]
+    n = pat.sub(sub, s)
+    if n != s: f.write_text(n, encoding='utf-8'); print('mis à jour :', page)
