@@ -428,9 +428,9 @@ const voiceNatural = (lang) => { const v = synth() && voiceFor(lang); return !!v
    Si la voix Edge ne répond pas (Worker pas encore en ligne, réseau coupé…), on passe tout seul à la suivante. EDGE_TTS_URL vide = Edge désactivé. */
 const EDGE_TTS_URL = "";   // relais Edge désactivé : Microsoft exige désormais un jeton « v2 » (voir workers/). Mettre l'adresse du Worker pour le réactiver.
 const EDGE_VOICES = { fr: "fr-FR-DeniseNeural", en: "en-US-AriaNeural", ar: "ar-TN-ReemNeural" };
-function voiceChunk(words, from) {
+function voiceChunk(words, from, maxW = 28, maxC = 190) {
   let to = from, chars = 0;
-  while (to < words.length && to - from < 28 && (chars += words[to].length + 1) < 190) { if (/[.!?؟…:؛]["”»)]?$/.test(words[to++])) break; }
+  while (to < words.length && to - from < maxW && (chars += words[to].length + 1) < maxC) { if (/[.!?؟…:؛]["”»)]?$/.test(words[to++])) break; }
   return Math.max(to, Math.min(from + 1, words.length));
 }
 function voiceSource(lang, str, edge) {
@@ -451,6 +451,8 @@ const KOKORO_URL = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web
 const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
 const KOKORO_VOICES = { fr: "ff_siwis", en: "af_heart" };
 const KOKORO_MOBILE = false;   // true : proposer aussi la voix HD sur téléphone (le calcul y est lent)
+const KOKORO_CHUNK = [14, 100];   // extraits courts : le premier son arrive plus vite
+const KOKORO_MAX_RTF = 0.8;       // temps de calcul / durée du son : au-dessus, la voix HD ne suit pas la lecture
 const KOKORO_AHEAD = 3;        // nombre d'extraits préparés d'avance pendant la lecture
 const KOKORO = { state: "idle", worker: null, loading: null, asked: false, skip: false, fails: 0, stalls: 0, played: false, jobs: [], busy: null, cache: new Map(), pref: null, box: null };
 try { KOKORO.pref = localStorage.getItem("folio-kokoro"); } catch {}
@@ -481,7 +483,8 @@ function kokoroUi(mode, pct) {
     if (!same) b.innerHTML = `<div style="font-weight:700;margin-bottom:8px">${T.load} <span data-k="pct"></span></div><div style="height:8px;border-radius:99px;background:#46342a;overflow:hidden"><div data-k="bar" style="height:100%;width:0;background:#d9a566;transition:width .3s"></div></div><div style="opacity:.8;margin-top:8px;font-size:13px">${T.wait}</div>`;
     b.querySelector('[data-k="pct"]').textContent = Math.floor(pct || 0) + " %"; b.querySelector('[data-k="bar"]').style.width = Math.min(100, pct || 0) + "%";
   } else if (mode === "ask") b.innerHTML = `<div style="font-weight:700;font-size:16px;margin-bottom:6px">${T.t}</div><div style="opacity:.9;margin-bottom:12px">${T.d}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${btn("go", T.go, 1)}${btn("later", T.later)}${btn("no", T.no)}</div>`;
-  else if (mode === "prep") b.innerHTML = `<div style="font-weight:700">${T.prep}</div>`;
+  else if (mode === "prep") { if (!same) { b.innerHTML = `<div style="font-weight:700">${T.prep} <span data-k="sec"></span></div>`; const t0 = Date.now(); clearInterval(KOKORO.tick);
+      KOKORO.tick = setInterval(() => { const e = b.querySelector('[data-k="sec"]'); if (!e || KOKORO.box !== b || KOKORO.mode !== "prep") return clearInterval(KOKORO.tick); e.textContent = Math.floor((Date.now() - t0) / 1000) + " s"; }, 1000); } }
   else { b.innerHTML = `<div style="font-weight:700">${{ ready: T.ok, error: T.err, slow: T.slow }[mode]}</div>` + (mode === "error" && pct ? `<div style="opacity:.7;font-size:12px;margin-top:6px;word-break:break-word" dir="ltr">${String(pct).replace(/[<&]/g, " ")}</div>` : ""); setTimeout(() => { if (KOKORO.box === b) kokoroUi("close"); }, mode === "ready" ? 1800 : mode === "error" ? 20000 : 6000); }
 }
 /* le worker : charge le modèle, puis génère un extrait à la demande */
@@ -492,7 +495,11 @@ self.onmessage = async (e) => { const m = e.data;
     if (m.type === "load") { const files = {};
       tts = await KokoroTTS.from_pretrained(m.model, { dtype: "q8", device: "wasm", progress_callback: (p) => {
         if (p && p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total]; let l = 0, t = 0; for (const k in files) { l += files[k][0]; t += files[k][1]; } postMessage({ type: "progress", pct: t ? l / t * 100 : 0 }); } } });
-      postMessage({ type: "ready" });
+      postMessage({ type: "warm" });
+      const run = async (t, v) => { const t0 = Date.now(), a = await tts.generate(t, { voice: v, speed: 1 }); return [Date.now() - t0, a.audio.length / a.sampling_rate * 1000]; };
+      await run("Bonjour tout le monde.", "ff_siwis"); await run("Hello everyone.", "af_heart");   // 1er calcul : lent, prépare le moteur
+      const [g, d] = await run("Il était une fois un petit prince qui vivait seul sur sa planète.", "ff_siwis");   // 2e calcul : sert de mesure
+      postMessage({ type: "ready", gen: g, dur: d });
     } else if (m.type === "gen") { const t0 = Date.now(), a = await tts.generate(m.text, { voice: m.voice, speed: 1 });
       postMessage({ type: "audio", id: m.id, blob: a.toBlob(), gen: Date.now() - t0, dur: a.audio.length / a.sampling_rate * 1000 });
     }
@@ -508,7 +515,10 @@ function kokoroLoad() {
       w.onerror = (e) => fail(e.message || "worker");
       w.onmessage = (e) => { const m = e.data;
         if (m.type === "progress") kokoroUi("progress", m.pct);
-        else if (m.type === "ready") { KOKORO.state = "ready"; kokoroUi("ready"); resolve(); }
+        else if (m.type === "warm") kokoroUi("prep");
+        else if (m.type === "ready") { KOKORO.rtf = m.gen / m.dur; console.log("[Kokoro] test de vitesse :", m.gen, "ms de calcul pour", Math.round(m.dur), "ms de son (", KOKORO.rtf.toFixed(2), ")");
+          if (KOKORO.rtf > KOKORO_MAX_RTF) { KOKORO.state = "failed"; try { localStorage.setItem("folio-kokoro", "slow"); } catch {} KOKORO.pref = "slow"; try { w.terminate(); } catch {} kokoroUi("slow"); }
+          else { KOKORO.state = "ready"; kokoroUi("ready"); } resolve(); }
         else if (m.type === "loaderror") fail(m.error);
         else if (m.type === "audio" || m.type === "generror") kokoroDone(m); };
       w.postMessage({ type: "load", model: KOKORO_MODEL });
@@ -542,7 +552,7 @@ function kokoroPump() {
 function kokoroDone(m) {
   const j = KOKORO.busy; KOKORO.busy = null;
   if (j && j.key === m.id) {
-    if (m.type === "audio") { j.done = true; const url = URL.createObjectURL(m.blob); j.url = url; if (j.dead) URL.revokeObjectURL(url); else j.res(url); }
+    if (m.type === "audio") { console.log("[Kokoro]", j.str.length, "car. :", m.gen, "ms de calcul pour", Math.round(m.dur), "ms de son"); j.done = true; const url = URL.createObjectURL(m.blob); j.url = url; if (j.dead) URL.revokeObjectURL(url); else j.res(url); }
     else { j.done = true; j.rej(new Error(m.error)); KOKORO.cache.delete(j.key); } }
   kokoroPump();
 }
@@ -554,11 +564,11 @@ function kokoroDrop() {
 }
 /* prépare les prochains extraits pendant que le courant se lit */
 function kokoroAhead(lang, words, from) {
-  for (let k = 0; k < KOKORO_AHEAD && from < words.length; k++) { const end = voiceChunk(words, from); kokoroUrl(lang, words.slice(from, end).join(" "), false); from = end; }
+  for (let k = 0; k < KOKORO_AHEAD && from < words.length; k++) { const end = voiceChunk(words, from, KOKORO_CHUNK[0], KOKORO_CHUNK[1]); kokoroUrl(lang, words.slice(from, end).join(" "), false); from = end; }
 }
 function voiceSpeak(text) {
   const words = text.lines.flat();
-  const to = voiceChunk(words, VOICE.i);
+  const to = VOICE.kokoro ? voiceChunk(words, VOICE.i, KOKORO_CHUNK[0], KOKORO_CHUNK[1]) : voiceChunk(words, VOICE.i);
   const part = words.slice(VOICE.i, to), str = part.join(" "), u = new SpeechSynthesisUtterance(str);
   const voice = voiceFor(text.lang), token = ++VOICE.token;
   u.lang = voice ? voice.lang : { ar: "ar-SA", fr: "fr-FR", en: "en-US" }[text.lang];
@@ -574,7 +584,7 @@ function voiceSpeak(text) {
   if (VOICE.kokoro) {   // 1) voix HD Kokoro (fr / en)
     const kfail = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.audio = null; if (++KOKORO.fails >= 2) { KOKORO.state = "failed"; kokoroDrop(); } };   // puis voix du navigateur, Google…
     const job = kokoroUrl(text.lang, str, true), late = !job.done;   // late : l'extrait n'était pas prêt à temps
-    if (late && KOKORO.played && !KOKORO.box) kokoroUi("prep");
+    if (late && !KOKORO.box) kokoroUi("prep");
     job.p.then((url) => {
       if (token !== VOICE.token) return;
       /* trop lent pour suivre la voix (3 attentes de suite) : on bascule sur une autre voix, et on s'en souvient */
@@ -588,7 +598,7 @@ function voiceSpeak(text) {
       a.onended = () => { const j = KOKORO.cache.get(job.key); if (j) { URL.revokeObjectURL(url); KOKORO.cache.delete(job.key); } if (token !== VOICE.token) return; VOICE.running = false; VOICE.i = to; VOICE.done = to >= words.length; };
       a.onerror = kfail; a.play().catch(kfail);
     }).catch(() => { if (token === VOICE.token) kfail(); });
-    setTimeout(() => { if (token === VOICE.token && VOICE.running && !VOICE.start) { try { VOICE.audio?.pause(); } catch {} kfail(); } }, 60000);
+    setTimeout(() => { if (token === VOICE.token && VOICE.running && !VOICE.start) { try { VOICE.audio?.pause(); } catch {} KOKORO.state = "failed"; kokoroDrop(); kokoroUi("error", "délai dépassé"); VOICE.running = false; } }, 45000);
     return;
   }
   if (VOICE.online) {
