@@ -19,9 +19,3 @@ Le site est statique : servir le dossier avec n'importe quel serveur HTTP, par e
     python3 -m http.server 8000
 
 puis ouvrir http://localhost:8000/app.html
-
-## Lecteur de la salle de lecture : voix
-
-Ordre des voix : **Edge (neuronales Microsoft)** → Google Traduction → voix du téléphone, avec basculement automatique.
-Edge passe par un petit relais Cloudflare : `workers/edge-tts-worker.js` (étapes de mise en ligne en tête du fichier).
-L'adresse du relais se règle dans `folio.html` (`EDGE_TTS_URL`) ; vide = Edge désactivé.

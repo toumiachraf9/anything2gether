@@ -197,7 +197,15 @@ body{margin:0;background:#211710}button:enabled{cursor:pointer}
 .frame-actions button{font:600 15px/1 var(--display);padding:10px 16px;border:1px solid #873c2e;border-radius:20px;background:none;color:inherit;cursor:pointer}
 .frame-actions button.ok{background:#873c2e;color:#fff}.frame-actions button:disabled{opacity:.4}
 .pdf-image canvas{mix-blend-mode:normal!important;filter:none!important}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.size-btn[hidden]{display:none!important}</style></head>
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.size-btn[hidden]{display:none!important}
+/* teinte de lecture (jour / sépia / nuit) et marque-page partagé */
+.book-stage{transition:filter .35s}
+.folio[data-tone=sepia] .book-stage{filter:sepia(.55) saturate(.9) brightness(.97)}
+.folio[data-tone=night] .book-stage{filter:invert(.92) hue-rotate(180deg) brightness(.88) contrast(.95)}
+.tool.mark-go{width:auto;padding:0 7px;gap:3px;display:inline-flex;align-items:center;font-size:12px;font-weight:700}
+.tool.mark-go[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.book-stage{transition:none}}
+</style></head>
 <body><div id="root"></div>
 <script>/* Folio — The Reading Room · standalone port (vanilla JS) of the React/Vite project.
    Same DOM, same class names, same CSS, same guided-reading algorithm. */
@@ -226,6 +234,10 @@ const h = (tag, props, ...kids) => {
   return el;
 };
 const ICONS = {
+  Sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  SunDim: '<circle cx="12" cy="12" r="4"/><path d="M12 4h.01"/><path d="M20 12h.01"/><path d="M12 20h.01"/><path d="M4 12h.01"/><path d="M17.657 6.343h.01"/><path d="M17.657 17.657h.01"/><path d="M6.343 17.657h.01"/><path d="M6.343 6.343h.01"/>',
+  Moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  Bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
   BookOpen: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   BookOpenText: '<path d="M12 7v14"/><path d="M16 12h2"/><path d="M16 8h2"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/><path d="M6 12h2"/><path d="M6 8h2"/>',
   Frame: '<path d="M4 4v16"/><path d="M20 4v16"/><path d="M8 12h8"/><path d="m11 9-3 3 3 3"/><path d="m13 9 3 3-3 3"/>',
@@ -409,167 +421,22 @@ function ocrText(doc, page) {
   return job;
 }
 
-/* ───────────── lecture à voix haute (Kokoro HD, puis voix du navigateur, puis Google, puis voix de l'ordinateur) ───────────── */
+/* ───────────── lecture à voix haute (voix du téléphone) ───────────── */
 const SPEEDS = [.8, 1, 1.2, 1.5];
-const VOICE = { text: null, i: 0, token: 0, running: false, done: false, sent: -1, failed: false, rate: 1, start: 0, from: 0, to: 0, ends: [], exact: false, next: null, edgeFails: 0, edgeFailed: false };
+const VOICE = { text: null, i: 0, token: 0, running: false, done: false, sent: -1, failed: false, rate: 1, start: 0, from: 0, to: 0, ends: [], exact: false };
 try { const r = Number(localStorage.getItem("folio-voice-rate")); if (SPEEDS.includes(r)) VOICE.rate = r; } catch {}
 const synth = () => window.speechSynthesis;
 /* message de la voix : reste affiché jusqu'à ce qu'on le ferme */
 function voiceMessage(text) { VOICE.msgUntil = Date.now() + 7000; setNotice(text); } // disparaît seul après quelques secondes
-function voiceHalt() { VOICE.token++; try { VOICE.audio?.pause(); } catch {} VOICE.audio = null; VOICE.next = null; if (VOICE.running) { VOICE.running = false; synth()?.cancel(); } }
-function voiceReset() { voiceHalt(); kokoroDrop(); VOICE.text = null; VOICE.i = 0; VOICE.done = false; VOICE.sent = -1; }
-/* meilleure voix du navigateur pour la langue : voix « naturelles » (Edge : Microsoft … Online/Natural), puis voix Google (Chrome), puis les autres ;
-   en arabe on préfère l'arabe tunisien, en français le français de France */
-const PREFERRED = { ar: "ar-tn", fr: "fr-fr", en: "en-us" };
-function voiceScore(v) { return (/natural|neural|online/i.test(v.name) ? 4 : /google/i.test(v.name) ? 2 : 0) + (v.lang.toLowerCase().replace("_", "-") === PREFERRED[v.lang.slice(0, 2).toLowerCase()] ? 1 : 0); }
-function voiceFor(lang) { return synth().getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang)).sort((a, b) => voiceScore(b) - voiceScore(a))[0]; }
-const voiceNatural = (lang) => { const v = synth() && voiceFor(lang); return !!v && /natural|neural|online/i.test(v.name); };
-/* Sources de voix, dans l'ordre : 1) Edge (Worker Cloudflare, voix neuronales Microsoft)  2) Google Traduction  3) voix du téléphone.
-   Si la voix Edge ne répond pas (Worker pas encore en ligne, réseau coupé…), on passe tout seul à la suivante. EDGE_TTS_URL vide = Edge désactivé. */
-const EDGE_TTS_URL = "";   // relais Edge désactivé : Microsoft exige désormais un jeton « v2 » (voir workers/). Mettre l'adresse du Worker pour le réactiver.
-const EDGE_VOICES = { fr: "fr-FR-DeniseNeural", en: "en-US-AriaNeural", ar: "ar-TN-ReemNeural" };
-function voiceChunk(words, from, maxW = 28, maxC = 190) {
-  let to = from, chars = 0;
-  while (to < words.length && to - from < maxW && (chars += words[to].length + 1) < maxC) { if (/[.!?؟…:؛]["”»)]?$/.test(words[to++])) break; }
-  return Math.max(to, Math.min(from + 1, words.length));
-}
-function voiceSource(lang, str, edge) {
-  return edge ? EDGE_TTS_URL + "/?lang=" + lang + "&voice=" + EDGE_VOICES[lang] + "&q=" + encodeURIComponent(str)
-    : "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + lang + "&q=" + encodeURIComponent(str);
-}
-/* prépare l'extrait suivant pendant que le courant se lit : pas de blanc entre deux phrases */
-function voicePrefetch(lang, words, to) {
-  if (to >= words.length) return;
-  const str = words.slice(to, voiceChunk(words, to)).join(" "), a = new Audio();
-  a.preload = "auto"; a.src = voiceSource(lang, str, true);
-  VOICE.next = { from: to, str, audio: a };
-}
-/* ── Voix HD Kokoro (français et anglais) : modèle de 82 Mo qui tourne dans le navigateur, sans serveur ni clé. Téléchargé une seule fois, sur accord du lecteur. ──
-   Ordre : Kokoro, puis voix naturelle du navigateur (Edge), puis Google, puis voix de l'ordinateur. Pas d'arabe dans Kokoro : l'arabe passe par le navigateur.
-   Le calcul se fait dans un « worker » (fil séparé) : la page reste fluide. La lecture attend la réponse du lecteur au popup, puis la fin du téléchargement. */
-const KOKORO_URL = "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
-const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
-const KOKORO_VOICES = { fr: "ff_siwis", en: "af_heart" };
-const KOKORO_MOBILE = false;   // true : proposer aussi la voix HD sur téléphone (le calcul y est lent)
-const KOKORO_CHUNK = [14, 100];   // extraits courts : le premier son arrive plus vite
-const KOKORO_MAX_RTF = 0.8;       // temps de calcul / durée du son : au-dessus, la voix HD ne suit pas la lecture
-const KOKORO_AHEAD = 3;        // nombre d'extraits préparés d'avance pendant la lecture
-const KOKORO = { state: "idle", worker: null, loading: null, asked: false, skip: false, fails: 0, stalls: 0, played: false, jobs: [], busy: null, cache: new Map(), pref: null, box: null };
-try { KOKORO.pref = localStorage.getItem("folio-kokoro"); } catch {}
-const KUI = (() => { const l = (navigator.language || "en").slice(0, 2).toLowerCase();
-  const all = { fr: { t: "Voix haute qualité", d: "Téléchargez la voix HD (environ 80 Mo, une seule fois). Elle lit ensuite le français et l’anglais avec une voix très naturelle, même sans Internet. La lecture commencera quand vous aurez choisi.", go: "Télécharger", later: "Plus tard", no: "Non merci", load: "Téléchargement de la voix HD…", wait: "La lecture démarre à la fin du téléchargement.", prep: "Préparation de la voix…", ok: "Voix HD prête.", err: "La voix HD n’a pas pu être chargée. La lecture continue avec les autres voix.", slow: "La voix HD est trop lente sur cet appareil. La lecture continue avec une autre voix." },
-    ar: { t: "صوت عالي الجودة", d: "نزّل الصوت عالي الجودة (حوالي 80 ميغابايت، مرة واحدة). يقرأ بعدها الفرنسية والإنجليزية بصوت طبيعي جدًا، حتى بدون إنترنت. ستبدأ القراءة بعد اختيارك.", go: "تنزيل", later: "لاحقًا", no: "لا، شكرًا", load: "جارٍ تنزيل الصوت…", wait: "ستبدأ القراءة عند انتهاء التنزيل.", prep: "جارٍ تحضير الصوت…", ok: "الصوت جاهز.", err: "تعذّر تحميل الصوت. تستمر القراءة بالأصوات الأخرى.", slow: "الصوت بطيء جدًا على هذا الجهاز. تستمر القراءة بصوت آخر." },
-    en: { t: "High-quality voice", d: "Download the HD voice (about 80 MB, once). It then reads French and English with a very natural voice, even offline. Reading starts once you have chosen.", go: "Download", later: "Later", no: "No thanks", load: "Downloading the HD voice…", wait: "Reading starts when the download is finished.", prep: "Preparing the voice…", ok: "HD voice ready.", err: "The HD voice could not be loaded. Reading continues with the other voices.", slow: "The HD voice is too slow on this device. Reading continues with another voice." } };
-  return all[l] || all.en; })();
-const kokoroOk = (lang) => !!KOKORO_VOICES[lang] && KOKORO.state !== "failed" && !KOKORO.skip && KOKORO.pref !== "no" && KOKORO.pref !== "slow" && (KOKORO_MOBILE || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
-/* petite fenêtre en bas de l'écran : proposition, progression, préparation, résultat */
-function kokoroUi(mode, pct) {
-  const T = KUI;
-  if (mode === "close") { if (KOKORO.box) { KOKORO.box.remove(); KOKORO.box = null; } KOKORO.mode = null; return; }
-  if (!KOKORO.box) {
-    const b = document.createElement("div");
-    b.setAttribute("role", "dialog");
-    b.style.cssText = "position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:99999;width:min(92vw,430px);padding:16px 18px;border-radius:16px;background:#2b1f17;color:#f3e6d0;border:1px solid #6b4f3a;box-shadow:0 12px 40px rgba(0,0,0,.5);font:15px/1.45 'DM Sans',system-ui,sans-serif";
-    if (/^ar/i.test(navigator.language || "")) b.dir = "rtl";
-    document.body.append(b); KOKORO.box = b;
-    b.onclick = (e) => { const k = e.target.dataset && e.target.dataset.k; if (!k) return;
-      if (k === "go") { try { localStorage.setItem("folio-kokoro", "yes"); } catch {} KOKORO.pref = "yes"; void kokoroLoad(); }
-      else if (k === "no") { try { localStorage.setItem("folio-kokoro", "no"); } catch {} KOKORO.pref = "no"; kokoroUi("close"); }
-      else if (k === "later") { KOKORO.skip = true; kokoroUi("close"); } };
-  }
-  const b = KOKORO.box, btn = (id, txt, main) => `<button type="button" data-k="${id}" style="cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font:600 14px 'DM Sans',system-ui,sans-serif;${main ? "background:#d9a566;color:#2b1f17" : "background:#46342a;color:#f3e6d0"}">${txt}</button>`;
-  const same = KOKORO.mode === mode; KOKORO.mode = mode;
-  if (mode === "progress") {
-    if (!same) b.innerHTML = `<div style="font-weight:700;margin-bottom:8px">${T.load} <span data-k="pct"></span></div><div style="height:8px;border-radius:99px;background:#46342a;overflow:hidden"><div data-k="bar" style="height:100%;width:0;background:#d9a566;transition:width .3s"></div></div><div style="opacity:.8;margin-top:8px;font-size:13px">${T.wait}</div>`;
-    b.querySelector('[data-k="pct"]').textContent = Math.floor(pct || 0) + " %"; b.querySelector('[data-k="bar"]').style.width = Math.min(100, pct || 0) + "%";
-  } else if (mode === "ask") b.innerHTML = `<div style="font-weight:700;font-size:16px;margin-bottom:6px">${T.t}</div><div style="opacity:.9;margin-bottom:12px">${T.d}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${btn("go", T.go, 1)}${btn("later", T.later)}${btn("no", T.no)}</div>`;
-  else if (mode === "prep") { if (!same) { b.innerHTML = `<div style="font-weight:700">${T.prep} <span data-k="sec"></span></div>`; const t0 = Date.now(); clearInterval(KOKORO.tick);
-      KOKORO.tick = setInterval(() => { const e = b.querySelector('[data-k="sec"]'); if (!e || KOKORO.box !== b || KOKORO.mode !== "prep") return clearInterval(KOKORO.tick); e.textContent = Math.floor((Date.now() - t0) / 1000) + " s"; }, 1000); } }
-  else { b.innerHTML = `<div style="font-weight:700">${{ ready: T.ok, error: T.err, slow: T.slow }[mode]}</div>` + (mode === "error" && pct ? `<div style="opacity:.7;font-size:12px;margin-top:6px;word-break:break-word" dir="ltr">${String(pct).replace(/[<&]/g, " ")}</div>` : ""); setTimeout(() => { if (KOKORO.box === b) kokoroUi("close"); }, mode === "ready" ? 1800 : mode === "error" ? 20000 : 6000); }
-}
-/* le worker : charge le modèle, puis génère un extrait à la demande */
-const KOKORO_WORKER_CODE = `import { KokoroTTS } from "${KOKORO_URL}";
-let tts = null;
-self.onmessage = async (e) => { const m = e.data;
-  try {
-    if (m.type === "load") { const files = {};
-      tts = await KokoroTTS.from_pretrained(m.model, { dtype: "q8", device: "wasm", progress_callback: (p) => {
-        if (p && p.status === "progress" && p.total) { files[p.file] = [p.loaded, p.total]; let l = 0, t = 0; for (const k in files) { l += files[k][0]; t += files[k][1]; } postMessage({ type: "progress", pct: t ? l / t * 100 : 0 }); } } });
-      postMessage({ type: "warm" });
-      const run = async (t, v) => { const t0 = Date.now(), a = await tts.generate(t, { voice: v, speed: 1 }); return [Date.now() - t0, a.audio.length / a.sampling_rate * 1000]; };
-      await run("Bonjour tout le monde.", "ff_siwis"); await run("Hello everyone.", "af_heart");   // 1er calcul : lent, prépare le moteur
-      const [g, d] = await run("Il était une fois un petit prince qui vivait seul sur sa planète.", "ff_siwis");   // 2e calcul : sert de mesure
-      postMessage({ type: "ready", gen: g, dur: d });
-    } else if (m.type === "gen") { const t0 = Date.now(), a = await tts.generate(m.text, { voice: m.voice, speed: 1 });
-      postMessage({ type: "audio", id: m.id, blob: a.toBlob(), gen: Date.now() - t0, dur: a.audio.length / a.sampling_rate * 1000 });
-    }
-  } catch (err) { postMessage({ type: m.type === "load" ? "loaderror" : "generror", id: m.id, error: String((err && err.message) || err) }); } };`;
-function kokoroLoad() {
-  if (KOKORO.loading) return KOKORO.loading;
-  KOKORO.state = "loading"; kokoroUi("progress", 0);
-  KOKORO.loading = new Promise((resolve) => {
-    const fail = (e) => { if (KOKORO.state === "ready") return; KOKORO.state = "failed"; console.warn("[Kokoro]", e); kokoroUi("error", String(e || "").slice(0, 160)); resolve(); };
-    try {
-      const w = new Worker(URL.createObjectURL(new Blob([KOKORO_WORKER_CODE], { type: "text/javascript" })), { type: "module" });
-      KOKORO.worker = w;
-      w.onerror = (e) => fail(e.message || "worker");
-      w.onmessage = (e) => { const m = e.data;
-        if (m.type === "progress") kokoroUi("progress", m.pct);
-        else if (m.type === "warm") kokoroUi("prep");
-        else if (m.type === "ready") { KOKORO.rtf = m.gen / m.dur; console.log("[Kokoro] test de vitesse :", m.gen, "ms de calcul pour", Math.round(m.dur), "ms de son (", KOKORO.rtf.toFixed(2), ")");
-          if (KOKORO.rtf > KOKORO_MAX_RTF) { KOKORO.state = "failed"; try { localStorage.setItem("folio-kokoro", "slow"); } catch {} KOKORO.pref = "slow"; try { w.terminate(); } catch {} kokoroUi("slow"); }
-          else { KOKORO.state = "ready"; kokoroUi("ready"); } resolve(); }
-        else if (m.type === "loaderror") fail(m.error);
-        else if (m.type === "audio" || m.type === "generror") kokoroDone(m); };
-      w.postMessage({ type: "load", model: KOKORO_MODEL });
-    } catch (e) { fail(e.message); }
-  });
-  return KOKORO.loading;
-}
-/* vrai si la voix HD est prête pour cette langue ; sinon propose le téléchargement (une fois) ou le lance si le lecteur a déjà accepté */
-function kokoroUsable(lang) {
-  if (!kokoroOk(lang)) return false;
-  if (KOKORO.state === "ready") return true;
-  if (KOKORO.state === "idle") { if (KOKORO.pref === "yes") void kokoroLoad(); else if (!KOKORO.pref && !KOKORO.asked) { KOKORO.asked = true; kokoroUi("ask"); } }
-  return false;
-}
-/* la lecture attend tant que le lecteur n'a pas répondu au popup, puis pendant le téléchargement */
-const kokoroPending = (lang) => kokoroOk(lang) && (KOKORO.state === "loading" || (KOKORO.state === "idle" && (KOKORO.pref === "yes" || !KOKORO.pref)));
-/* file d'attente : un calcul à la fois dans le worker, l'extrait demandé en urgence passe devant les extraits préparés d'avance */
-function kokoroUrl(lang, str, urgent) {
-  const key = lang + "|" + str; let j = KOKORO.cache.get(key);
-  if (!j) { j = { key, lang, str, done: false };
-    j.p = new Promise((res, rej) => { j.res = res; j.rej = rej; }); j.p.catch(() => {});
-    KOKORO.cache.set(key, j); KOKORO.jobs.push(j); }
-  if (urgent && KOKORO.jobs.includes(j)) { KOKORO.jobs.splice(KOKORO.jobs.indexOf(j), 1); KOKORO.jobs.unshift(j); }
-  kokoroPump(); return j;
-}
-function kokoroPump() {
-  if (KOKORO.busy || !KOKORO.jobs.length || !KOKORO.worker || KOKORO.state !== "ready") return;
-  const j = KOKORO.busy = KOKORO.jobs.shift();
-  KOKORO.worker.postMessage({ type: "gen", id: j.key, text: j.str, voice: KOKORO_VOICES[j.lang] });
-}
-function kokoroDone(m) {
-  const j = KOKORO.busy; KOKORO.busy = null;
-  if (j && j.key === m.id) {
-    if (m.type === "audio") { console.log("[Kokoro]", j.str.length, "car. :", m.gen, "ms de calcul pour", Math.round(m.dur), "ms de son"); j.done = true; const url = URL.createObjectURL(m.blob); j.url = url; if (j.dead) URL.revokeObjectURL(url); else j.res(url); }
-    else { j.done = true; j.rej(new Error(m.error)); KOKORO.cache.delete(j.key); } }
-  kokoroPump();
-}
-/* abandonne tout (nouvelle page, arrêt de la lecture) : les extraits en attente ne sont plus calculés */
-function kokoroDrop() {
-  for (const j of KOKORO.cache.values()) { j.dead = true; if (j.url) URL.revokeObjectURL(j.url); if (!j.done) j.rej(new Error("annulé")); }
-  KOKORO.cache.clear(); KOKORO.jobs.length = 0;
-  if (KOKORO.box && KOKORO.mode === "prep") kokoroUi("close");
-}
-/* prépare les prochains extraits pendant que le courant se lit */
-function kokoroAhead(lang, words, from) {
-  for (let k = 0; k < KOKORO_AHEAD && from < words.length; k++) { const end = voiceChunk(words, from, KOKORO_CHUNK[0], KOKORO_CHUNK[1]); kokoroUrl(lang, words.slice(from, end).join(" "), false); from = end; }
-}
+function voiceHalt() { VOICE.token++; try { VOICE.audio?.pause(); } catch {} VOICE.audio = null; if (VOICE.running) { VOICE.running = false; synth()?.cancel(); } }
+function voiceReset() { voiceHalt(); VOICE.text = null; VOICE.i = 0; VOICE.done = false; VOICE.sent = -1; }
+function voiceFor(lang) { return synth().getVoices().find((v) => v.lang.toLowerCase().startsWith(lang)); }
 function voiceSpeak(text) {
   const words = text.lines.flat();
-  const to = VOICE.kokoro ? voiceChunk(words, VOICE.i, KOKORO_CHUNK[0], KOKORO_CHUNK[1]) : voiceChunk(words, VOICE.i);
-  const part = words.slice(VOICE.i, to), str = part.join(" "), u = new SpeechSynthesisUtterance(str);
+  let to = VOICE.i;
+  let chars = 0;
+  while (to < words.length && to - VOICE.i < 28 && (chars += words[to].length + 1) < 190) { if (/[.!?؟…:؛]["”»)]?$/.test(words[to++])) break; }
+  const part = words.slice(VOICE.i, to), u = new SpeechSynthesisUtterance(part.join(" "));
   const voice = voiceFor(text.lang), token = ++VOICE.token;
   u.lang = voice ? voice.lang : { ar: "ar-SA", fr: "fr-FR", en: "en-US" }[text.lang];
   if (voice) u.voice = voice;
@@ -581,48 +448,16 @@ function voiceSpeak(text) {
     VOICE.i = Math.min(to - 1, VOICE.from + (u.text.slice(0, e.charIndex).match(/\S+\s+/g) || []).length); };
   u.onend = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.i = to; VOICE.done = to >= words.length; };
   u.onerror = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.failed = true; voiceMessage("La voix ne fonctionne pas sur cet appareil. La lecture continue sans son."); };
-  if (VOICE.kokoro) {   // 1) voix HD Kokoro (fr / en)
-    const kfail = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.audio = null; if (++KOKORO.fails >= 2) { KOKORO.state = "failed"; kokoroDrop(); } };   // puis voix du navigateur, Google…
-    const job = kokoroUrl(text.lang, str, true), late = !job.done;   // late : l'extrait n'était pas prêt à temps
-    if (late && !KOKORO.box) kokoroUi("prep");
-    job.p.then((url) => {
-      if (token !== VOICE.token) return;
-      /* trop lent pour suivre la voix (3 attentes de suite) : on bascule sur une autre voix, et on s'en souvient */
-      if (late && KOKORO.played && ++KOKORO.stalls >= 3) { KOKORO.state = "failed"; try { localStorage.setItem("folio-kokoro", "slow"); } catch {} KOKORO.pref = "slow"; kokoroDrop(); kokoroUi("slow"); VOICE.running = false; return; }
-      if (!late) KOKORO.stalls = 0;
-      const a = new Audio(url); a.playbackRate = VOICE.rate; VOICE.audio = a;
-      const fit = () => { const d = a.duration * 1000, last = VOICE.ends[VOICE.ends.length - 1];
-        if (token === VOICE.token && isFinite(d) && d > 300 && last > 0) VOICE.ends = VOICE.ends.map((x) => x * d / last); };
-      a.onloadedmetadata = fit; if (a.readyState >= 1) fit();
-      a.onplaying = () => { if (token !== VOICE.token) return; if (!VOICE.start) VOICE.start = Date.now(); KOKORO.fails = 0; KOKORO.played = true; if (KOKORO.mode === "prep") kokoroUi("close"); kokoroAhead(text.lang, words, to); };
-      a.onended = () => { const j = KOKORO.cache.get(job.key); if (j) { URL.revokeObjectURL(url); KOKORO.cache.delete(job.key); } if (token !== VOICE.token) return; VOICE.running = false; VOICE.i = to; VOICE.done = to >= words.length; };
-      a.onerror = kfail; a.play().catch(kfail);
-    }).catch(() => { if (token === VOICE.token) kfail(); });
-    setTimeout(() => { if (token === VOICE.token && VOICE.running && !VOICE.start) { try { VOICE.audio?.pause(); } catch {} KOKORO.state = "failed"; kokoroDrop(); kokoroUi("error", "délai dépassé"); VOICE.running = false; } }, 45000);
-    return;
-  }
   if (VOICE.online) {
-    const edge = VOICE.edge;
-    const fail = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.audio = null; VOICE.next = null;
-      if (edge) { if (++VOICE.edgeFails >= 2) VOICE.edgeFailed = true;
-        try { fetch(a.src).then((r) => r.text().then((t) => console.warn("[Edge TTS] " + r.status + " : " + t))).catch((e) => console.warn("[Edge TTS] injoignable :", e.message)); } catch {}   // affiche la raison dans la console (F12)
-        return; }   // un 2e essai, puis on passe à la voix Google sans rien dire
-      if (synth() && voiceFor(text.lang)) { VOICE.onlineFailed = true; voiceMessage("Voix en ligne indisponible : la voix du téléphone est utilisée."); return; } // on continue avec la voix du téléphone
+    const fail = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.audio = null;
+      if (synth() && voiceFor(text.lang)) { VOICE.onlineFailed = true; voiceMessage("Voix Google indisponible : la voix du téléphone est utilisée."); return; } // on continue avec la voix du téléphone
       VOICE.failed = true; voiceMessage("Aucune voix disponible : connectez-vous à Internet ou installez la voix " + { ar: "arabe", fr: "française", en: "anglaise" }[text.lang] + " dans « Synthèse vocale »."); };
-    const nx = VOICE.next; VOICE.next = null;
-    let a;
-    if (edge && nx && nx.from === VOICE.i && nx.str === str) a = nx.audio;
-    else { if (nx) try { nx.audio.removeAttribute("src"); } catch {} a = new Audio(voiceSource(text.lang, str, edge)); }
+    const a = new Audio("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + text.lang + "&q=" + encodeURIComponent(u.text));
     a.playbackRate = VOICE.rate; VOICE.audio = a;
-    /* la durée réelle de l'audio remplace l'estimation : le surlignage suit la voix de près */
-    const fit = () => { const d = a.duration * 1000, last = VOICE.ends[VOICE.ends.length - 1];
-      if (token === VOICE.token && isFinite(d) && d > 300 && last > 0) VOICE.ends = VOICE.ends.map((x) => x * d / last); };
-    a.onloadedmetadata = fit; if (a.readyState >= 1) fit();
-    a.onplaying = () => { if (token !== VOICE.token) return; if (!VOICE.start) VOICE.start = Date.now();
-      if (edge) { VOICE.edgeFails = 0; if (!VOICE.next) voicePrefetch(text.lang, words, to); } };
+    a.onplaying = () => { if (token === VOICE.token && !VOICE.start) VOICE.start = Date.now(); };
     a.onended = () => { if (token !== VOICE.token) return; VOICE.running = false; VOICE.i = to; VOICE.done = to >= words.length; };
     a.onerror = fail; a.play().catch(fail);
-    setTimeout(() => { if (token === VOICE.token && VOICE.running && !VOICE.start) { try { a.pause(); } catch {} fail(); } }, edge ? 7000 : 5000);
+    setTimeout(() => { if (token === VOICE.token && VOICE.running && !VOICE.start) { voiceHalt(); fail(); } }, 5000);
     return;
   }
   synth().speak(u);
@@ -637,11 +472,8 @@ function voiceStep(session, text, time) {
   if (!synth()) { VOICE.failed = true; voiceMessage("Voix impossible : ce navigateur ne sait pas lire à voix haute. Ouvrez le fichier avec Google Chrome."); return null; }
   if (VOICE.text !== text) { voiceReset(); VOICE.text = text; }
   const all = synth().getVoices();
-  VOICE.kokoro = kokoroUsable(text.lang);   // voix HD Kokoro en premier (si téléchargée)
-  VOICE.edge = !!EDGE_TTS_URL && !VOICE.edgeFailed;   // voix Edge en premier, puis voix Google, puis voix du téléphone
-  VOICE.online = (VOICE.edge || !VOICE.onlineFailed) && !voiceNatural(text.lang);   // une voix naturelle du navigateur (Edge) passe avant Google
+  VOICE.online = !VOICE.onlineFailed; // voix Google en premier, voix du téléphone en secours
   if (session.pausedAt !== null || time < 0) { voiceHalt(); return time < 0 ? -1 : Math.min(VOICE.i, text.ends.length - 1); }
-  if (!VOICE.kokoro && kokoroPending(text.lang)) { voiceHalt(); return -1; }   // le lecteur choisit / la voix HD se télécharge : la lecture attend
   if (VOICE.done) {
     if (VOICE.sent !== session.revision && (!EMBED || HOST || !S.room)) { VOICE.sent = session.revision; void guide("advance", session.revision); }   // dans le salon, seul l’hôte tourne la page
     return text.ends.length - 1;
@@ -1508,6 +1340,57 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 const focusBtn = h("button", { class: "tool", onClick: () => setFocus(!S.focus) });
 const rotateBtn = h("button", { class: "tool", title: "Rotate view", "aria-label": "Rotate view", hidden: true, onClick: () => withFade(() => { S.manual = true; S.rotDir = S.rotDir === 1 ? -1 : 1; }) }, ic("RotateCcw", 17));
 const rtlBtn = h("button", { class: "tool", title: "Sens de lecture (arabe : de droite à gauche)", "aria-label": "Reading direction", onClick: () => withFade(() => { S.rtl = !S.rtl; try { localStorage.setItem("folio-rtl:" + S.book.title, S.rtl ? "1" : "0"); } catch {} }) }, ic("ArrowLeftRight", 17));
+/* ── teinte de lecture : jour → sépia → nuit (personnelle, gardée sur cet appareil) ── */
+const TONES = ["day", "sepia", "night"], TONE_LABEL = { day: "Lecture : jour", sepia: "Lecture : sépia", night: "Lecture : nuit" };
+let tone = "day"; try { const t = localStorage.getItem("folio-tone"); if (TONES.includes(t)) tone = t; } catch {}
+const toneBtn = h("button", { class: "tool", type: "button", onClick: () => {
+  tone = TONES[(TONES.indexOf(tone) + 1) % TONES.length];
+  try { localStorage.setItem("folio-tone", tone); } catch {}
+  applyTone();
+} });
+function applyTone() {
+  root.dataset.tone = tone;
+  toneBtn.replaceChildren(ic(tone === "night" ? "Moon" : tone === "sepia" ? "SunDim" : "Sun", 17));
+  toneBtn.title = TONE_LABEL[tone]; toneBtn.setAttribute("aria-label", TONE_LABEL[tone]);
+  toneBtn.classList.toggle("on", tone !== "day");
+}
+/* ── marque-page partagé : posé par l'un, visible par tous les lecteurs de la salle ── */
+const MARK = { page: 0, for: null };
+const markKey = () => "folio-mark:" + S.book.title;
+const spreadOf = (p) => (isSingle() ? p : p - (p + 1) % 2);
+function writeMark(page, announce) {
+  MARK.page = page;
+  try { page ? localStorage.setItem(markKey(), String(page)) : localStorage.removeItem(markKey()); } catch {}
+  if (announce && EMBED) toSite({ k: "mark", title: S.book.title, page });
+  markSig = ""; updateToolUi();
+}
+const markBtn = h("button", { class: "tool", type: "button", onClick: () => {
+  const here = MARK.page && spreadOf(MARK.page) === spreadOf(S.page);
+  writeMark(here ? 0 : S.page, true);
+  setNotice(here ? "Marque-page retiré" : "Marque-page posé · page " + S.page);
+} });
+const markGoBtn = h("button", { class: "tool mark-go", type: "button", hidden: true, onClick: () => { if (MARK.page) turn(MARK.page); } });
+let markSig = "";
+function updateToolUi() {
+  if (MARK.for !== S.book.title) {
+    MARK.for = S.book.title; MARK.page = 0;
+    try { MARK.page = Number(localStorage.getItem(markKey())) || 0; } catch {}
+    if (EMBED) { try { toSite({ k: "markreq" }); } catch {} }   // avant la mise en place du pont : la demande est refaite à l'init
+  }
+  const here = !!MARK.page && spreadOf(MARK.page) === spreadOf(S.page);
+  const sig = [MARK.page, here, isSingle()].join("|");
+  if (sig === markSig) return;
+  markSig = sig;
+  markBtn.replaceChildren(ic("Bookmark", 17, { fill: here ? "currentColor" : "none" }));
+  markBtn.classList.toggle("on", here);
+  const t1 = here ? "Retirer le marque-page" : "Poser un marque-page ici (partagé avec la salle)";
+  markBtn.title = t1; markBtn.setAttribute("aria-label", t1);
+  markGoBtn.hidden = !(MARK.page && !here);
+  if (!markGoBtn.hidden) {
+    markGoBtn.replaceChildren(ic("Bookmark", 15, { fill: "currentColor" }), String(MARK.page));
+    const t2 = "Aller au marque-page (page " + MARK.page + ")"; markGoBtn.title = t2; markGoBtn.setAttribute("aria-label", t2);
+  }
+}
 const sizeNote = h("output", { class: "size-note", "aria-live": "polite" });
 let sizeTimer = 0;
 const setSize = (i) => {
@@ -1522,7 +1405,7 @@ const setSize = (i) => {
 const sizeMinus = h("button", { class: "tool size-btn", title: "Smaller text", "aria-label": "Smaller text", onClick: () => setSize(S.sizeIdx - 1) }, h("span", {}, h("small", {}, "A"), "−"));
 const sizePlus = h("button", { class: "tool size-btn", title: "Larger text", "aria-label": "Larger text", onClick: () => setSize(S.sizeIdx + 1) }, h("span", {}, "A", h("small", {}, "+")));
 const frameBtn = h("button", { class: "tool frame-btn", title: "Ajuster la position horizontale", "aria-label": "Ajuster la position horizontale", hidden: true, onClick: () => openFraming() }, ic("Frame", 17));
-const toolsRight = h("div", { class: "tools-right" }, percent, h("span", { class: "control-rule" }), sizeMinus, sizePlus, frameBtn, rtlBtn, rotateBtn, focusBtn);
+const toolsRight = h("div", { class: "tools-right" }, percent, h("span", { class: "control-rule" }), markGoBtn, markBtn, toneBtn, sizeMinus, sizePlus, frameBtn, rtlBtn, rotateBtn, focusBtn);
 /* guided controls */
 const gMode = h("span", { class: "guide-mode" }, ic("BookOpenText", 14), " Lecture guidée");
 const gPage = h("span", { class: "guide-page" });
@@ -1571,7 +1454,7 @@ function paint() {
   h1.textContent = b.title; h1.title = b.title;
   byline.replaceChildren(...(b.byline ? [b.byline] : b.doc ? [ic("FileText", 13), " PDF document"] : ["Lewis Carroll ", h("span"), " Illustrated by John Tenniel"]));
   // book
-  stage.classList.toggle("rtl", !!S.rtl); rtlBtn.classList.toggle("on", !!S.rtl); rtlBtn.setAttribute("aria-pressed", S.rtl ? "true" : "false");
+  stage.classList.toggle("rtl", !!S.rtl); rtlBtn.classList.toggle("on", !!S.rtl); rtlBtn.setAttribute("aria-pressed", S.rtl ? "true" : "false"); updateToolUi(); if (root.dataset.tone !== tone) applyTone();
   updateBook(d, view);
   // controls
   controls.classList.toggle("guide-controls", !!view);
@@ -1904,14 +1787,16 @@ if (EMBED) {
     else if (m.k === "show") voiceMuted = false;
     else if (m.k === "poke") S.syncNow?.();
     else if (m.k === "scroll") applyScroll(m);
+    else if (m.k === "mark") { if (m.title === S.book.title) { const was = MARK.page; writeMark(Math.max(0, Math.floor(Number(m.page)) || 0), false); if (MARK.page !== was) setNotice(MARK.page ? "Marque-page posé · page " + MARK.page : "Marque-page retiré"); } }
+    else if (m.k === "markreq") { if (MARK.page && MARK.for === S.book.title) toSite({ k: "mark", title: S.book.title, page: MARK.page }); }
     else if (m.k === "init") {
       if (bridge.started) return; bridge.started = true;
       if (m.host) {
         boot(); await booting; await create();
         /* the host's own actions reach the others without waiting for the next poll */
         let seen = -1; setInterval(() => { if (HOST && HOST.rec.revision !== seen) { seen = HOST.rec.revision; toSite({ k: "poke" }); } }, 120);
-        toSite({ k: "ready" });
-      } else { S.room = "a2g"; S.status = "connecting"; S.stopSync = startSync("a2g"); render(); const t0 = Date.now(); const w = setInterval(() => { if (S.status === "synced" || Date.now() - t0 > 15000) { clearInterval(w); toSite({ k: "ready" }); } }, 150); }
+        toSite({ k: "ready" }); toSite({ k: "markreq" });
+      } else { S.room = "a2g"; S.status = "connecting"; S.stopSync = startSync("a2g"); render(); const t0 = Date.now(); const w = setInterval(() => { if (S.status === "synced" || Date.now() - t0 > 15000) { clearInterval(w); toSite({ k: "ready" }); toSite({ k: "markreq" }); } }, 150); }
     }
   });
 }

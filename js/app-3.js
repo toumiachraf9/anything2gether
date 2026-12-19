@@ -2410,7 +2410,7 @@
         break;
       case 'wait': if (!isHost) addMsg('', "En attente de l'accord de l'hôte…", 'sys'); break;
       case 'speed': applySpeed(d.r, true); break;
-      case 'fx': showFx(d.e); break;
+      case 'fx': showFx(d.e, d.at, true); break;
       case 'propose': if (isHost) onPropose(d, c); break;
       case 'folio': if (window.a2gFolio && d.m) window.a2gFolio.receive(d.m, c); break;
       case 'denied':                                 // l'hôte a refusé le code d'accès
@@ -2739,7 +2739,32 @@
     RTCCore.CONFIG.iceServers = servers;
     RTCCore.CONFIG.iceTransportPolicy = m === 'relay' ? 'relay' : 'all';
   }
-  function startPeer(id, onOpen) { ICE_READY.then(function () { startPeerNow(id, onOpen); }); }
+  // PeerJS n'est chargé qu'au moment où l'on crée ou rejoint une salle
+  var peerLoad = null;
+  function ensurePeer() {
+    if (typeof Peer !== 'undefined') return Promise.resolve();
+    if (peerLoad) return peerLoad;
+    peerLoad = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+      sc.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
+      sc.crossOrigin = 'anonymous';
+      sc.onload = function () { typeof Peer !== 'undefined' ? resolve() : reject(new Error('peer')); };
+      sc.onerror = function () { reject(new Error('peer')); };
+      document.head.appendChild(sc);
+    });
+    peerLoad.catch(function () { peerLoad = null; });
+    return peerLoad;
+  }
+  function startPeer(id, onOpen) {
+    ICE_READY.then(function () {
+      return ensurePeer().then(function () { startPeerNow(id, onOpen); }, function () {
+        $('home-error').textContent = tr('m_direct_load_fail');
+        if (typeof setBusy === 'function') setBusy(false);
+        showRetry();
+      });
+    });
+  }
   function startPeerNow(id, onOpen) {
     if (typeof Peer === 'undefined') {
       $('home-error').textContent = tr('m_direct_load_fail');
@@ -3867,6 +3892,8 @@
     var n = $('name').value.trim();
     if (!n) {
       $('home-error').textContent = tr('err_name');
+      var nf = document.querySelector('.namefield');
+      if (nf) { nf.classList.remove('shake'); void nf.offsetWidth; nf.classList.add('shake'); }
       $('name').focus();
       return null;
     }
@@ -3885,8 +3912,10 @@
     $('card-create').hidden = which !== 'create';
     $('card-join').hidden = which !== 'join';
     $('home-error').textContent = '';
+    setNameHidden(!!$('name').value.trim());   // pseudo saisi : le champ disparaît dès qu'on ouvre créer / rejoindre
   }
   function showChooser() {                   // retour au choix initial : codes cachés
+    setNameHidden(false);
     $('chooser').hidden = false;
     $('choose-load').hidden = true;
     $('cards').hidden = true;
@@ -3924,7 +3953,9 @@
   }
 
   /* ---------- salle ---------- */
+  function setNameHidden(on) { var nf = document.querySelector('.namefield'); if (nf) nf.classList.toggle('name-hidden', !!on); }
   function backHome(msg) {
+    setNameHidden(false);
     if (window.a2gFolio) window.a2gFolio.reset();
     enterTok++;                                          // annule une entrée encore en attente (code refusé)
     setBusy(false);
@@ -3937,11 +3968,12 @@
     GAME = null;
     $('home-error').textContent = msg || '';
     renderHistory();
+    if (msg && !noReconnect) showRetry();
   }
   var roomPushed = false;
   function enterRoom() {
     saveSession();
-    try { saveHistory(roomId); } catch (e) {}
+    if (!isHost) { try { saveHistory(roomId, roomCode); } catch (e) {} }   // seulement les salles rejointes, pas celles que l'on crée
     holdScreen(true);
     // flèche « retour » du navigateur : dans la salle, elle fait la même chose que « Quitter » (retour à l'accueil)
     try { if (!roomPushed) { window.history.pushState({ a2gRoom: 1 }, ''); roomPushed = true; } } catch (e) {}
@@ -4017,24 +4049,34 @@
     else setNewDev();
   }
   // salles récentes : seulement l'ID est gardé ; le code d'accès est toujours demandé
-  function readHistory() { try { return JSON.parse(localStorage.getItem('a2g-history') || '[]'); } catch (e) { return []; } }
-  function saveHistory(id) {
+  // chaque salle récente : { id, code } ; les anciennes entrées (identifiant seul) restent lisibles
+  function readHistory() {
+    var raw; try { raw = JSON.parse(localStorage.getItem('a2g-history') || '[]'); } catch (e) { raw = []; }
+    return (Array.isArray(raw) ? raw : []).map(function (x) {
+      return typeof x === 'string' ? { id: x, code: '' } : { id: String(x.id || ''), code: String(x.code || '') };
+    }).filter(function (x) { return x.id; });
+  }
+  function saveHistory(id, code) {
     if (!id) return;
-    var h = readHistory().filter(function (x) { return String(x) !== String(id); });
-    h.unshift(String(id));
+    var h = readHistory().filter(function (x) { return x.id !== String(id); });
+    h.unshift({ id: String(id), code: String(code || '').toUpperCase() });
     try { localStorage.setItem('a2g-history', JSON.stringify(h.slice(0, 2))); } catch (e) {}
   }
   function renderHistory() {
     var box = $('hist'), list = $('hist-list'); if (!box || !list) return;
     var h = readHistory().slice(0, 2); list.textContent = ''; box.hidden = !h.length;   // seulement les 2 dernières salles
-    h.forEach(function (id) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(id);
+    h.forEach(function (room) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(room.id);
       b.addEventListener('click', function () {
         $('home-error').textContent = '';
         $('choose-join').click();                       // ouvre le panneau « Rejoindre » (sinon rien ne se voit)
         var t0 = Date.now(), iv = setInterval(function () {
           var r = $('room-id'); if (!r) return clearInterval(iv);
-          if (r.offsetParent || Date.now() - t0 > 2500) { clearInterval(iv); r.value = fmtId(id); $('code').focus(); }
+          if (r.offsetParent || Date.now() - t0 > 2500) {
+            clearInterval(iv); r.value = fmtId(room.id);
+            if (room.code) { $('code').value = String(room.code).toUpperCase(); $('name').focus(); }   // code déjà enregistré : il est rempli
+            else $('code').focus();
+          }
         }, 60);
       });
       list.appendChild(b);
@@ -4365,14 +4407,15 @@
 
   /* ---------- interface ---------- */
   /* ---------- page d'accueil : retour visuel, clavier ---------- */
-  var busyTm = null, busyAt = 0, busyTimers = [], busyTotal = 0, busyNow = false;
+  var busyTm = null, busyAt = 0, busyTimers = [], busyTotal = 0, busyNow = false, busyReal = false;
   // étapes du message pendant le chargement : (clé de texte, délai avant la suivante en ms)
   var BUSY_STEPS = {
     create: [['conn_1', 400], ['conn_2', 350], ['create_wait', 800], ['conn_done', 450]],   // total ≈ 2 s, création la plus longue
     join:   [['conn_1', 500], ['conn_2', 400], ['conn_3', 600], ['conn_done', 500]]        // total ≈ 2 s
   };
   function setBusy(on, mode) {
-    busyAt = on ? Date.now() : busyAt; busyNow = !!on;
+    if (on && typeof hideRetry === 'function') hideRetry();
+    busyAt = on ? Date.now() : busyAt; busyNow = !!on; busyReal = false;
     var T = DICT();
     busyTimers.forEach(function (t) { clearTimeout(t); }); busyTimers = [];
     clearTimeout(busyTm);
@@ -4392,7 +4435,10 @@
         for (var i = 1; i < steps.length; i++) {
           acc += steps[i - 1][1];
           (function (st, at) {
-            busyTimers.push(setTimeout(function () { b.textContent = T[st[0]] || b.textContent; }, at));
+            busyTimers.push(setTimeout(function () {
+              if (st[0] === 'conn_done' && !busyReal) return;   // « terminé » seulement quand la connexion réelle est prête
+              b.textContent = T[st[0]] || b.textContent;
+            }, at));
           })(steps[i], acc);
         }
       } else {                                              // l'autre bouton : assombri, non cliquable
@@ -4413,7 +4459,7 @@
   $('btn-create').addEventListener('click', function () {
     if (busyNow) return;
     var n = readName(); if (!n) return;
-    myName = n; setBusy(true, 'create'); createRoom();
+    myName = n; setNameHidden(true); setBusy(true, 'create'); createRoom();
   });
   $('btn-join').addEventListener('click', function () {
     if (busyNow) return;
@@ -4422,11 +4468,35 @@
     if (id.length !== 9) { $('home-error').textContent = tr('m_enter_id'); $('room-id').focus(); return; }
     var code = cleanCode($('code').value);
     if (code.length !== 6) { $('home-error').textContent = tr('m_enter_code'); $('code').focus(); return; }
+    lastAttempt = { mode: 'create', name: n, id: id, code: code };
+    setNameHidden(true);
     $('room-id').value = fmtId(id); $('code').value = code;
+    lastAttempt = { mode: 'join', name: n, id: id, code: code };
     myName = n; setBusy(true, 'join'); joinRoom(id, code);
   });
   $('invite-own').addEventListener('click', exitInviteMode);
   var chooseBusy = false;
+  // « Réessayer » : après un échec de connexion, relance avec le pseudo et le code déjà saisis
+  var lastAttempt = null, RETRY_TXT = { fr: 'Réessayer', en: 'Try again', ar: 'إعادة المحاولة' };
+  function retryBtnEl() {
+    var b = $('home-retry'); if (b) return b;
+    b = document.createElement('button'); b.id = 'home-retry'; b.type = 'button'; b.className = 'btn small'; b.hidden = true;
+    b.addEventListener('click', function () {
+      var a = lastAttempt; hideRetry(); if (!a || busyNow) return;
+      $('name').value = a.name; $('name').dispatchEvent(new Event('input'));
+      $('room-id').value = fmtId(a.id); $('code').value = a.code; $('code').dispatchEvent(new Event('input'));
+      $(a.mode === 'create' ? 'btn-create' : 'btn-join').click();
+    });
+    $('home-error').insertAdjacentElement('afterend', b);
+    return b;
+  }
+  function showRetry() {
+    if (!lastAttempt) return;
+    var b = retryBtnEl(), l = (document.documentElement.lang || 'en').slice(0, 2);
+    b.textContent = RETRY_TXT[l] || RETRY_TXT.en; b.hidden = false;
+  }
+  function hideRetry() { var b = $('home-retry'); if (b) b.hidden = true; }
+  ['name', 'code'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('input', hideRetry); });
   function fadeOut(el, ms, next) {           // sortie animée, puis on cache l'élément et on enchaîne
     el.classList.add('ch-out');
     setTimeout(function () { el.classList.remove('ch-out'); el.hidden = true; next(); }, ms);
@@ -4590,12 +4660,17 @@
     list.forEach(function (e) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', e);
-      b.addEventListener('click', function () { insertEmote(e); });
+      b.addEventListener('click', function () { insertEmote(e, b); });
       grid.appendChild(b);
     });
   }
-  function insertEmote(e) {
+  function insertEmote(e, btn) {
     countEmoji(e);
+    if (!$('msg').value.trim() && btn) {                 // champ vide : l'emoji flotte depuis l'endroit cliqué, le sélecteur reste ouvert
+      var r = btn.getBoundingClientRect();
+      sendFx(e, { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight });
+      return;
+    }
     var inp = $('msg'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
     inp.value = inp.value.slice(0, s) + e + inp.value.slice(en);
     var pos = s + e.length;
@@ -5785,6 +5860,9 @@
   // attente un peu plus longue à la création ou à l'entrée : donne l'impression d'un vrai serveur
   var enterRoomNow = enterRoom, enterTok = 0;
   enterRoom = function () {
+    busyReal = true;                                        // la connexion réelle est prête : on affiche « terminé »
+    var T0 = DICT();
+    ['btn-create', 'btn-join'].forEach(function (id) { var b = $(id); if (b && b.classList.contains('busy') && T0.conn_done) b.textContent = T0.conn_done; });
     var wait = busyAt ? Math.max(0, busyTotal - (Date.now() - busyAt)) : 0;
     busyAt = 0;
     var tok = ++enterTok;
@@ -6171,6 +6249,7 @@
     function dist() { var c = $('chooser'); return c && c.offsetParent ? Math.round(c.getBoundingClientRect().width * 0.55) : 0; }
     function open() {
       busy = true; btn.setAttribute('aria-expanded', 'true');
+      try { var pv0 = $('promo-video'); if (pv0 && pv0.preload === 'none') { pv0.preload = 'metadata'; pv0.load(); } } catch (e) {}   // vidéo chargée seulement à l'ouverture du « i »
       var a = $('choose-create'), b = $('choose-join'), x = dist(), vis = { opacity: 1, transform: 'none' };
       Promise.all(x ? [
         anim(a, [vis, { opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }], 750, 'cubic-bezier(.5,0,.75,0)'),
@@ -6222,8 +6301,8 @@
       e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
       if (/…\s*$|\.\.\.\s*$/.test(t)) return;
       tm = setTimeout(function () {
-        e.classList.add('is-fading');
-        setTimeout(function () { if (e.textContent === t) { e.textContent = ''; e.classList.remove('is-fading'); } }, 450);
+        var rb0 = $('home-retry'); if (!(e.id === 'home-error' && rb0 && !rb0.hidden)) e.classList.add('is-fading');
+        setTimeout(function () { var rb = $('home-retry'), keep = e.id === 'home-error' && rb && !rb.hidden; if (e.textContent === t && !keep) { e.textContent = ''; e.classList.remove('is-fading'); } }, 450);
       }, 5000);
     }
     new MutationObserver(sync).observe(e, { childList: true, characterData: true, subtree: true });
@@ -6353,14 +6432,35 @@
   }
   // réactions flottantes sur la vidéo
   var FX_OK = ['👍', '😂', '❤️', '😮', '🔥', '👏', '😢', '🎉'];
-  function showFx(e) {
+  // émoji + éclatement ; chez soi : au point cliqué (écran) ; chez les autres : sur la vidéo (remote)
+  function showFx(e, at, remote) {
     if (FX_OK.indexOf(e) < 0 || document.body.classList.contains('no-fx')) return;
-    var st = $('stage'); if (!st) return;
-    var el = document.createElement('span'); el.className = 'a2g-fx'; el.textContent = e;
-    el.style.left = (8 + Math.random() * 78) + '%';
-    st.appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2600);
+    var ok = at && isFinite(at.x) && isFinite(at.y) && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1;
+    var st = $('stage');
+    var onVideo = (remote || !ok) && st;
+    if (!ok && !st) return;
+    function box(cls, text, extra) {
+      var el = document.createElement('span'); el.className = 'a2g-fx ' + cls; el.textContent = text;
+      el.style.bottom = 'auto'; el.style.zIndex = '960';
+      Object.keys(extra).forEach(function (k) { el.style[k] = extra[k]; });
+      return el;
+    }
+    var host, mainPos, bitPos;
+    if (onVideo) {                                       // sur la vidéo : x suit le clic, y au-dessus des commandes
+      host = st;
+      var x = ok ? at.x * 100 : (8 + Math.random() * 78);
+      mainPos = { position: 'absolute', left: x + '%', top: '46%', margin: '-17px 0 0 -17px' };
+      bitPos = { position: 'absolute', left: x + '%', top: '46%', margin: '-9px 0 0 -9px' };
+    } else {                                             // chez soi : au point cliqué
+      host = document.body;
+      mainPos = { position: 'fixed', left: (at.x * window.innerWidth) + 'px', top: (at.y * window.innerHeight) + 'px', margin: '-17px 0 0 -17px' };
+      bitPos = { position: 'fixed', left: (at.x * window.innerWidth) + 'px', top: (at.y * window.innerHeight) + 'px', margin: '-9px 0 0 -9px' };
+    }
+    var main = box('a2g-main', e, mainPos);                 // animation d'origine : l'emoji monte en ondulant
+    host.appendChild(main);
+    setTimeout(function () { if (main.parentNode) main.parentNode.removeChild(main); }, 2200);
   }
-  function sendFx(e) { if (FX_OK.indexOf(e) < 0) return; showFx(e); broadcast({ t: 'fx', e: e }); }
+  function sendFx(e, at) { if (FX_OK.indexOf(e) < 0) return; showFx(e, at); broadcast({ t: 'fx', e: e, at: at || null }); }
   Object.assign(window.a2gRoom, {
     inRoom: function () { return !$('room').hidden; },
     hasVideo: function () { return !!hasVideo; },

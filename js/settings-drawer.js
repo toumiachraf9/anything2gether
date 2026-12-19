@@ -20,7 +20,7 @@
       s_host_rules: 'Réglages de l\u2019hôte', r_content: 'Le contenu est choisi par l\u2019hôte.', r_control: 'La lecture est contrôlée par l\u2019hôte.', r_games: 'Seul l\u2019hôte lance les jeux.', r_lock: 'La salle est verrouillée.', r_none: 'Aucune restriction.',
       propose: 'Proposer une vidéo YouTube', propose_ph: 'Colle un lien YouTube', propose_go: 'Proposer', propose_ok: 'Proposition envoyée à l\u2019hôte.', propose_bad: 'Lien YouTube non reconnu.',
       s_play: 'Lecture', speed: 'Vitesse de lecture', speed_h: 'Partagée avec toute la salle.', subs: 'Ajouter des sous-titres (.srt, .vtt)', chat_toggle: 'Masquer / afficher le chat', chat_sound: 'Son des nouveaux messages', resume: 'Proposer de reprendre où vous vous étiez arrêtés',
-      s_fx: 'Réactions', fx_show: 'Afficher les réactions des autres', fx_hint: 'Touche 😊 sur la vidéo pour réagir.',
+      s_fx: 'Réactions', fx_show: 'Afficher les réactions des autres', fx_hint: 'Dans le chat, touche un emoji le champ vide pour le faire flotter.',
       s_data: 'Données', clear_hist: 'Effacer les salles récentes', cleared: 'Historique effacé.', install: 'Installer l\u2019application',
       resume_q: 'Reprendre à', resume_yes: 'Reprendre', resume_no: 'Non', react: 'Réagir'
     },
@@ -37,7 +37,7 @@
       s_host_rules: 'Host settings', r_content: 'The host picks the content.', r_control: 'The host controls playback.', r_games: 'Only the host starts games.', r_lock: 'The room is locked.', r_none: 'No restrictions.',
       propose: 'Suggest a YouTube video', propose_ph: 'Paste a YouTube link', propose_go: 'Suggest', propose_ok: 'Suggestion sent to the host.', propose_bad: 'YouTube link not recognised.',
       s_play: 'Playback', speed: 'Playback speed', speed_h: 'Shared with the whole room.', subs: 'Add subtitles (.srt, .vtt)', chat_toggle: 'Hide / show the chat', chat_sound: 'New message sound', resume: 'Offer to resume where you stopped',
-      s_fx: 'Reactions', fx_show: 'Show other people\u2019s reactions', fx_hint: 'Tap 😊 on the video to react.',
+      s_fx: 'Reactions', fx_show: 'Show other people\u2019s reactions', fx_hint: 'In the chat, tap an emoji with an empty message box to float it.',
       s_data: 'Data', clear_hist: 'Clear recent rooms', cleared: 'History cleared.', install: 'Install the app',
       resume_q: 'Resume at', resume_yes: 'Resume', resume_no: 'No', react: 'React'
     },
@@ -54,7 +54,7 @@
       s_host_rules: 'إعدادات المضيف', r_content: 'المضيف يختار المحتوى.', r_control: 'المضيف يتحكم في التشغيل.', r_games: 'المضيف وحده يبدأ الألعاب.', r_lock: 'الغرفة مقفلة.', r_none: 'لا توجد قيود.',
       propose: 'اقتراح فيديو يوتيوب', propose_ph: 'الصق رابط يوتيوب', propose_go: 'اقتراح', propose_ok: 'تم إرسال الاقتراح إلى المضيف.', propose_bad: 'رابط يوتيوب غير معروف.',
       s_play: 'التشغيل', speed: 'سرعة التشغيل', speed_h: 'مشتركة مع الغرفة كلها.', subs: 'إضافة ترجمة (.srt, .vtt)', chat_toggle: 'إخفاء / إظهار الدردشة', chat_sound: 'صوت الرسائل الجديدة', resume: 'اقتراح المتابعة من حيث توقفتم',
-      s_fx: 'التفاعلات', fx_show: 'إظهار تفاعلات الآخرين', fx_hint: 'اضغط 😊 على الفيديو للتفاعل.',
+      s_fx: 'التفاعلات', fx_show: 'إظهار تفاعلات الآخرين', fx_hint: 'في الدردشة، اضغط رمزاً تعبيرياً والحقل فارغ ليطفو.',
       s_data: 'البيانات', clear_hist: 'مسح الغرف الأخيرة', cleared: 'تم مسح السجل.', install: 'تثبيت التطبيق',
       resume_q: 'المتابعة من', resume_yes: 'متابعة', resume_no: 'لا', react: 'تفاعل'
     }
@@ -238,11 +238,21 @@
   function buildFx() {
     var st = $('stage'), r = R(); if (!st || !r) return;
     var wrap = el('div', 'a2g-fxw'), tog = el('button', 'a2g-fxb'); tog.type = 'button'; tog.textContent = '\uD83D\uDE0A'; tog.setAttribute('aria-label', T('react')); tog.title = T('react');
-    var bar = el('div', 'a2g-fxbar'); bar.hidden = true;
-    r.fxList.forEach(function (e) { var b = el('button', null, e); b.type = 'button'; b.addEventListener('click', function (ev) { ev.stopPropagation(); r.fx(e); }); bar.appendChild(b); });
-    tog.addEventListener('click', function (ev) { ev.stopPropagation(); bar.hidden = !bar.hidden; });
-    document.addEventListener('click', function (ev) { if (!wrap.contains(ev.target)) bar.hidden = true; });
+    var bar = el('div', 'a2g-fxbar'); bar.setAttribute('aria-hidden', 'true'); tog.setAttribute('aria-expanded', 'false');
+    r.fxList.forEach(function (e, i) { var b = el('button', null, e); b.type = 'button'; b.tabIndex = -1; b.style.setProperty('--k', i); b.addEventListener('click', function (ev) { ev.stopPropagation(); r.fx(e); }); bar.appendChild(b); });
+    function setBar(on) {
+      bar.classList.toggle('open', on); wrap.classList.toggle('pin', on);
+      bar.setAttribute('aria-hidden', on ? 'false' : 'true'); tog.setAttribute('aria-expanded', on ? 'true' : 'false');
+      Array.prototype.forEach.call(bar.children, function (b) { b.tabIndex = on ? 0 : -1; });
+    }
+    tog.addEventListener('click', function (ev) { ev.stopPropagation(); setBar(!bar.classList.contains('open')); });
+    document.addEventListener('click', function (ev) { if (!wrap.contains(ev.target)) setBar(false); });
     wrap.appendChild(bar); wrap.appendChild(tog); st.appendChild(wrap);
+    // YouTube / écran partagé : le lecteur est masqué, la touche reste alors visible
+    var vpEl = $('vp');
+    function follow() { wrap.classList.toggle('free', !!vpEl && vpEl.offsetWidth === 0); }
+    if (vpEl && window.ResizeObserver) new ResizeObserver(follow).observe(vpEl);
+    follow();
   }
 
   /* ---------- reprendre où on s'était arrêtés (hôte) ---------- */
@@ -327,16 +337,23 @@
       '.a2g-ask p { margin: 0 0 8px; font-size: 14px; }',
       '.a2g-ask-row { display: flex; gap: 8px; }',
       /* réactions flottantes */
-      '.a2g-fxw { position: absolute; z-index: 40; right: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }',
-      '.a2g-fxb { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); font-size: 18px; line-height: 1; cursor: pointer; backdrop-filter: blur(6px); }',
-      '.a2g-fxbar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 190px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.6); backdrop-filter: blur(6px); }',
-      '.a2g-fxbar[hidden] { display: none; }',
-      '.a2g-fxbar button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; font-size: 20px; cursor: pointer; }',
-      '.a2g-fxbar button:active { transform: scale(.88); }',
-      '.a2g-fx { position: absolute; z-index: 41; bottom: 70px; font-size: 34px; pointer-events: none; animation: a2gFx 2.4s ease-out forwards; }',
-      '@keyframes a2gFx { 0% { transform: translateY(0) scale(.6); opacity: 0; } 12% { opacity: 1; transform: translateY(-20px) scale(1.15); } 100% { transform: translateY(-220px) scale(1); opacity: 0; } }',
+      '.a2g-fxw { position: absolute; z-index: 40; right: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; opacity: 0; transform: translateY(-10px) scale(.85); transform-origin: top right; pointer-events: none; transition: opacity .25s, transform .3s cubic-bezier(.34,1.56,.64,1); }',
+      '.vp.show ~ .a2g-fxw, .a2g-fxw.pin, .a2g-fxw.free { opacity: 1; transform: none; pointer-events: auto; }',
+      '.a2g-fxb { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); font-size: 18px; line-height: 1; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: transform .3s cubic-bezier(.34,1.56,.64,1), background .2s; }',
+      '.a2g-fxw.pin .a2g-fxb { transform: rotate(18deg) scale(1.1); background: rgba(0,0,0,.65); }',
+      '.a2g-fxbar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 190px; padding: 6px; border-radius: 14px; background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transform-origin: top right; opacity: 0; transform: translateY(-8px) scale(.6); visibility: hidden; pointer-events: none; transition: transform .2s ease-in, opacity .16s ease-in, visibility 0s .2s; }',
+      '.a2g-fxbar.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition: transform .38s cubic-bezier(.34,1.56,.64,1), opacity .2s ease-out; }',
+      '.a2g-fxbar button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; font-size: 20px; cursor: pointer; opacity: 0; transform: scale(.3) translateY(6px); transition: transform .15s, opacity .12s; }',
+      '.a2g-fxbar.open button { opacity: 1; transform: none; transition: transform .42s cubic-bezier(.34,1.56,.64,1) calc(var(--k, 0) * 35ms + 70ms), opacity .2s ease-out calc(var(--k, 0) * 35ms + 70ms); }',
+      '.a2g-fxbar.open button:active { transform: scale(.85); transition-delay: 0s; }',
+      '.a2g-fx { position: absolute; z-index: 41; bottom: 70px; font-size: 34px; pointer-events: none; animation: a2gFx 2.2s cubic-bezier(.2,.7,.3,1) forwards; }',
+      '.a2g-bit { font-size: 22px; animation: a2gBit 1.2s cubic-bezier(.15,.7,.3,1) forwards; }',
+      '@keyframes a2gPop { 0% { transform: scale(.2); opacity: 0; } 35% { transform: scale(1.4); opacity: 1; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }',
+      '@keyframes a2gBit { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.35); opacity: 0; } }',
+      '@keyframes a2gFx { 0% { transform: translate(0, 10px) scale(.2); opacity: 0; } 10% { transform: translate(0, -14px) scale(1.35); opacity: 1; } 22% { transform: translate(-8px, -50px) scale(1); } 40% { transform: translate(9px, -95px) scale(1.05); } 60% { transform: translate(-9px, -140px) scale(1); opacity: 1; } 80% { transform: translate(8px, -180px) scale(.95); opacity: .7; } 100% { transform: translate(0, -225px) scale(.8); opacity: 0; } }',
       'body.no-fx .a2g-fx, body.no-fx .a2g-fxw { display: none; }',
-      '@media (prefers-reduced-motion: reduce) { .a2g-fx { animation-duration: 1.2s; } #a2g-drawer, #a2g-scrim { transition: none; } }',
+      '@media (prefers-reduced-motion: reduce) { .a2g-bit { display: none; } .a2g-fx { animation: a2gFxR 1.2s forwards; } .a2g-fxw, .a2g-fxbar, .a2g-fxbar button, .a2g-fxb { transition: opacity .1s !important; transform: none !important; } #a2g-drawer, #a2g-scrim { transition: none; } }',
+      '@keyframes a2gFxR { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }',
       /* reprise de lecture */
       '.a2g-resume { position: absolute; z-index: 42; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.72); color: #fff; font-size: 13px; backdrop-filter: blur(6px); white-space: nowrap; }'
     ].join('\n');
@@ -346,7 +363,13 @@
   /* ---------- démarrage ---------- */
   function init() {
     if (!R()) { setTimeout(init, 100); return; }
-    injectCss(); applyPrefs(); makeMenuButtons(); buildFx(); watchPosition();
+    injectCss(); applyPrefs(); makeMenuButtons(); watchPosition();
+    // publicité : désactivée tant que window.A2G_ADS.enabled n'est pas vrai (aucun script de régie n'est chargé sinon)
+    var ads = window.A2G_ADS;
+    if (ads && ads.enabled && ads.load) {
+      var slot = $('ad-slot'); if (slot) slot.hidden = false;
+      try { ads.load($('ad-box')); } catch (e) {}
+    }
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
     window.addEventListener('appinstalled', function () { deferredInstall = null; });
     R().onCfg(function () { if (openFlag) render(); });

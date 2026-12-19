@@ -63,7 +63,7 @@
   function renderRecent() {
     var box = $('pf-rec-list'), card = $('pf-rec-card'); box.textContent = '';
     var ids = []; try { ids = JSON.parse(localStorage.getItem('a2g-history') || '[]'); } catch (e) {}
-    ids = ids.filter(function (x) { return /^[1-9][0-9]{8}$/.test(String(x)); }).slice(0, 5);
+    ids = ids.map(function (x) { return x && typeof x === 'object' ? x.id : x; }).filter(function (x) { return /^[1-9][0-9]{8}$/.test(String(x)); }).slice(0, 5);
     card.hidden = !ids.length;
     ids.forEach(function (id) {
       var row = document.createElement('div'); row.className = 'pf-row';

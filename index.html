@@ -237,6 +237,29 @@
 picture { display: contents; }
 .shot img, .laptop img, .phone img { display:block; width:100%; height:auto; border-radius:12px; }
   .phone img { border-radius:0; }
+  /* ---------- maquettes : lecture et réglages d'hôte ---------- */
+  .mk { border-radius: 12px; background: #0c0a18; border: 1px solid var(--line); padding: 14px; }
+  .mk-tb, .mk-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .mk-tb b { font-weight: 600; color: var(--muted); }
+  .mk-sp { flex: 1; }
+  .mk-ic { font-style: normal; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.07); color: var(--muted); font-size: 15px; }
+  .mk-ic.on { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--fg); }
+  .mk-bm { position: relative; }
+  .mk-bm::after { content: ""; width: 11px; height: 15px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+  .mk-book { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding: 12px; border-radius: 10px; background: #1a1630; }
+  .mk-pg { display: grid; gap: 8px; align-content: start; padding: 14px 12px; min-height: 190px; border-radius: 6px; background: #efe8d6; }
+  .mk-pg u { display: block; height: 7px; border-radius: 4px; background: #b9ae95; text-decoration: none; }
+  .mk-pg u.s { width: 62%; }
+  .mk-pg u.hl { background: var(--accent); }
+  .mk-rib { position: absolute; top: 10px; inset-inline-end: 22px; width: 14px; height: 30px; background: #e5484d; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
+  .mk-h { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .mk-h b { font-size: 15px; }
+  .mk-t { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 2px; font-size: 14px; }
+  .mk-t + .mk-t { border-top: 1px solid var(--line); }
+  .mk-t i { flex: none; width: 40px; height: 22px; border-radius: 12px; background: rgba(255,255,255,.18); position: relative; }
+  .mk-t i::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .mk-t.on i { background: var(--accent); }
+  .mk-t.on i::after { inset-inline-start: 21px; }
 </style>
 </head>
 <body>
@@ -283,8 +306,8 @@ picture { display: contents; }
   <!-- ===== Héros ===== -->
   <section class="hero">
     <div>
-      <h1><span data-t="h1a">One video, two screens.</span></h1>
-      <p class="lead" data-t="hp">anything2gether keeps the video in sync between you, with chat, games and a queue. Nothing to install, free, no sign-up required.</p>
+      <h1><span data-t="h1a">Watch together, wherever you are.</span></h1>
+      <p class="lead" data-t="hp">anything2gether keeps the video in sync for everyone in the room, with chat, games, a queue, shared reading and host controls. Nothing to install, free, no sign-up required.</p>
       <div class="cta">
         <a class="watch" href="app.html"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-t="watch">Watch!</span></a>
         <a class="ghost" href="#fonctions"><span data-t="see">See features</span></a>
@@ -309,29 +332,29 @@ picture { display: contents; }
 
   <div class="plat rv">
     <small data-t="platl">Watch from</small>
-    <span class="pill">YouTube</span><span class="pill">Dailymotion</span><span class="pill">Twitch</span><span class="pill">Kick</span><span class="pill">Facebook</span><span class="pill" data-t="platf">Your own files</span>
+    <span class="pill">YouTube</span><span class="pill">Dailymotion</span><span class="pill">Twitch</span><span class="pill">Kick</span><span class="pill">Facebook</span><span class="pill" data-t="platf">Your own files</span><span class="pill" data-t="platr">Books (PDF)</span>
   </div>
 
   <!-- ===== Aperçu : sections avec illustrations ===== -->
-  <h2 id="apercu" data-t="ph">A room made for two</h2>
+  <h2 id="apercu" data-t="ph">A room made for sharing</h2>
   <p class="sub" data-t="ps">Here is what you get once you&#x27;re inside the room.</p>
 
   <section class="row rv">
     <div class="txt">
       <div class="tag"><svg class="i"><use href="#i-sync"/></svg><span data-t="sh1k">Sync</span></div>
-      <h3 data-t="sh1t">One playback, two screens</h3>
+      <h3 data-t="sh1t">One playback, every screen</h3>
       <p data-t="sh1d">Play, pause and seek follow the host in real time. The room buttons appear together with the player bar, at the same moment, so they stay out of the way of the picture.</p>
-      <ul class="checks"><li data-t="sh1a">Play, pause and position in sync</li><li data-t="sh1b">Cinema mode and full screen, with rotation on phones</li><li data-t="sh1c">Built for phones as much as for computers</li></ul>
+      <ul class="checks"><li data-t="sh1a">Play, pause, position and speed in sync</li><li data-t="sh1b">Cinema mode and full screen, with rotation on phones</li><li data-t="sh1c">Subtitles (.srt, .vtt) and resume where you stopped</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-player.webp"><img src="assets/shot-player.jpg" alt="Lecteur synchronisé entre deux appareils" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-player.webp"><img src="assets/shot-player.jpg" alt="Lecteur synchronisé entre plusieurs appareils" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rev rv">
     <div class="txt">
       <div class="tag"><svg class="i"><use href="#i-chat"/></svg><span data-t="sh2k">Chat</span></div>
       <h3 data-t="sh2t">Talk while you watch</h3>
-      <p data-t="sh2d">A chat next to the video, with emojis and photos. React to every scene without leaving the screen.</p>
-      <ul class="checks"><li data-t="sh2a">Messages, emojis and photos</li><li data-t="sh2b">Notifications in the room</li><li data-t="sh2c">Hide the chat when you want to see everything</li></ul>
+      <p data-t="sh2d">A chat next to the video, with emojis and photos, and reactions that float over the picture. React to every scene without leaving the screen.</p>
+      <ul class="checks"><li data-t="sh2a">Messages, emojis and photos</li><li data-t="sh2b">Floating reactions over the video</li><li data-t="sh2c">Hide the chat when you want to see everything</li></ul>
     </div>
     <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-chat.webp"><img src="assets/shot-chat.jpg" alt="Chat de la salle à côté de la vidéo" width="680" height="1600" loading="lazy" decoding="async"></picture></div>
   </section>
@@ -350,36 +373,78 @@ picture { display: contents; }
     <div class="txt">
       <div class="tag"><svg class="i"><use href="#i-pad"/></svg><span data-t="sh4k">Games</span></div>
       <h3 data-t="sh4t">Games while you wait</h3>
-      <p data-t="sh4d">While the video loads, or between two episodes: start a two-player game without leaving the room.</p>
+      <p data-t="sh4d">While the video loads, or between two episodes: start a game without leaving the room.</p>
       <ul class="checks"><li data-t="sh4a">Quiz, tic-tac-toe, rock-paper-scissors</li><li data-t="sh4b">Memory and colouring</li><li data-t="sh4c">A dedicated chat during the game</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-games.webp"><img src="assets/shot-games.jpg" alt="Choix des jeux à deux" width="1080" height="950" loading="lazy" decoding="async"></picture></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-games.webp"><img src="assets/shot-games.jpg" alt="Choix des jeux" width="1080" height="950" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rv">
     <div class="txt">
       <div class="tag"><svg class="i"><use href="#i-palette"/></svg><span data-t="sh5k">Themes</span></div>
       <h3 data-t="sh5t">Your room, your style</h3>
-      <p data-t="sh5d">Pick a ready-made theme or your own colours, then the wallpaper and how much it is darkened. The theme is shared with your friend and saved to your account.</p>
+      <p data-t="sh5d">Pick a ready-made theme or your own colours, then the wallpaper and how much it is darkened. The theme is shared with the room and saved to your account.</p>
       <ul class="checks"><li data-t="sh5a">Colours and gradient angle</li><li data-t="sh5b">Custom wallpaper</li><li data-t="sh5c">Theme shared in the room</li></ul>
     </div>
     <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-theme.webp"><img src="assets/shot-theme.jpg" alt="Panneau de thème de la salle" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
+  </section>
+
+  <section class="row rev rv">
+    <div class="txt">
+      <div class="tag"><svg class="i"><use href="#i-list"/></svg><span data-t="sh6k">Reading</span></div>
+      <h3 data-t="sh6t">Read together</h3>
+      <p data-t="sh6d">Open a PDF or a book and turn the pages together: everyone follows the same page. Let the voice read it out loud, switch to sepia or night tint for the evening, and leave a bookmark for the others.</p>
+      <ul class="checks"><li data-t="sh6a">Pages turn for the whole room</li><li data-t="sh6b">Guided reading with voice and highlighting</li><li data-t="sh6c">Day, sepia or night tint, and a shared bookmark</li></ul>
+    </div>
+    <div class="shot" aria-hidden="true">
+      <div class="mk mk-read">
+        <div class="mk-tb"><b>12 / 77</b><span class="mk-sp"></span><i class="mk-ic">&#9728;</i><i class="mk-ic on">&#9790;</i><i class="mk-ic on mk-bm"></i></div>
+        <div class="mk-book">
+          <div class="mk-pg"><u></u><u></u><u class="s"></u><u></u><u></u><u class="s"></u><u></u><u></u><u class="s"></u><u></u></div>
+          <div class="mk-pg"><u></u><u class="hl"></u><u></u><u class="s"></u><u></u><u></u><u class="s"></u><u></u><u></u><u></u></div>
+          <s class="mk-rib"></s>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row rv">
+    <div class="txt">
+      <div class="tag"><svg class="i"><use href="#i-sync"/></svg><span data-t="sh7k">Host</span></div>
+      <h3 data-t="sh7t">You stay in charge</h3>
+      <p data-t="sh7d">Open the &#8801; menu to decide how the room works: only the host picks the content, controls playback or starts games. Lock the room, approve each new arrival or remove someone. Others can still suggest a YouTube link.</p>
+      <ul class="checks"><li data-t="sh7a">Content, playback and games kept for the host</li><li data-t="sh7b">Locked room or entry on approval</li><li data-t="sh7c">Remove someone, suggest a link</li></ul>
+    </div>
+    <div class="shot" aria-hidden="true">
+      <div class="mk mk-host">
+        <div class="mk-h"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg><b data-t="hmt">Settings</b></div>
+        <div class="mk-t on"><span data-t="hm1">Content: host only</span><i></i></div>
+        <div class="mk-t on"><span data-t="hm2">Playback: host only</span><i></i></div>
+        <div class="mk-t"><span data-t="hm3">Games: host only</span><i></i></div>
+        <div class="mk-t"><span data-t="hm4">Room locked</span><i></i></div>
+        <div class="mk-t on"><span data-t="hm5">Approve every arrival</span><i></i></div>
+      </div>
+    </div>
   </section>
 
   <!-- ===== Toutes les fonctions ===== -->
   <h2 id="fonctions" data-t="fh">Everything you need to watch together</h2>
   <p class="sub" data-t="fs">One room, one code, and you start the same video at the same moment.</p>
   <div class="grid rv">
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-sync"/></svg></div><h3 data-t="f1t">Synced playback</h3><p data-t="f1d">Play, pause and position follow the host in real time on both devices.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-sync"/></svg></div><h3 data-t="f1t">Synced playback</h3><p data-t="f1d">Play, pause, position and speed follow the host in real time on every device.</p></div>
     <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3 data-t="f2t">Video platforms</h3><p data-t="f2d">YouTube, Dailymotion, Twitch, Kick and Facebook, with the link or video you choose.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><h3 data-t="f3t">Your own files</h3><p data-t="f3d">Send your video straight to your friend, peer to peer, without uploading it anywhere.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-chat"/></svg></div><h3 data-t="f4t">Live chat</h3><p data-t="f4d">Messages, emojis and photos during playback, with notifications in the room.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-pad"/></svg></div><h3 data-t="f5t">Games for two</h3><p data-t="f5d">Quiz, tic-tac-toe, rock-paper-scissors, memory and colouring, to wait together.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><h3 data-t="f3t">Your own files</h3><p data-t="f3d">Send your video straight to everyone in the room, peer to peer, without uploading it anywhere.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-chat"/></svg></div><h3 data-t="f4t">Live chat</h3><p data-t="f4d">Messages, emojis and photos during playback, with floating reactions and notifications in the room.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-pad"/></svg></div><h3 data-t="f5t">Games to play together</h3><p data-t="f5d">Quiz, tic-tac-toe, rock-paper-scissors, memory and colouring, to wait together.</p></div>
     <div class="card"><div class="ico"><svg class="i"><use href="#i-list"/></svg></div><h3 data-t="f6t">Queue</h3><p data-t="f6d">Prepare a playlist: videos start automatically, one after another.</p></div>
     <div class="card"><div class="ico"><svg class="i"><use href="#i-film"/></svg></div><h3 data-t="f7t">Cinema mode</h3><p data-t="f7d">The video takes the whole screen; full screen and phone rotation are included.</p></div>
     <div class="card"><div class="ico"><svg class="i"><use href="#i-palette"/></svg></div><h3 data-t="f8t">Custom themes</h3><p data-t="f8d">Colours, background and transparency: choose how your room looks.</p></div>
     <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><h3 data-t="f9t">Account and profile</h3><p data-t="f9d">Sign in with Google or email, profile photo and a theme saved to your account.</p></div>
     <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div><h3 data-t="f10t">Recent streamers</h3><p data-t="f10d">Your recent Twitch channels, with their photo and name, reopened in one click.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-list"/></svg></div><h3 data-t="f11t">Read together</h3><p data-t="f11d">A PDF or a book, with synced pages, read-aloud voice and a shared bookmark.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-sync"/></svg></div><h3 data-t="f12t">Host controls</h3><p data-t="f12d">Content, playback and games kept for the host, locked room, approval on entry, remove a person.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-chat"/></svg></div><h3 data-t="f13t">Floating reactions</h3><p data-t="f13d">Emojis that float over the video, seen by the whole room, appearing together with the player bar.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-palette"/></svg></div><h3 data-t="f14t">Settings menu</h3><p data-t="f14d">A &#8801; panel with the theme, language, playback speed, subtitles and resume.</p></div>
   </div>
 
   <!-- ===== Comment ça marche ===== -->
@@ -387,8 +452,8 @@ picture { display: contents; }
   <p class="sub" data-t="hs">Three steps and you&#x27;re together.</p>
   <div class="steps rv">
     <div class="step"><h3 data-t="s1t">Create a room</h3><p data-t="s1d">You get an ID and a code. Keep the same code if you want to reuse it.</p></div>
-    <div class="step"><h3 data-t="s2t">Invite your friend</h3><p data-t="s2d">Send them the ID and the code. They join from their phone or computer.</p></div>
-    <div class="step"><h3 data-t="s3t">Choose the video</h3><p data-t="s3d">A link, a video from your device or a game: playback syncs for both of you.</p></div>
+    <div class="step"><h3 data-t="s2t">Invite your friends</h3><p data-t="s2d">Send them the ID and the code. They join from their phone or computer.</p></div>
+    <div class="step"><h3 data-t="s3t">Choose the video</h3><p data-t="s3d">A link, a video from your device, a book or a game: everything syncs for the whole room.</p></div>
   </div>
 
   <!-- ===== Questions fréquentes ===== -->
@@ -397,15 +462,17 @@ picture { display: contents; }
   <div class="faq rv">
     <details><summary data-t="q1">Do I need an account?</summary><p data-t="a1">No. An account is optional: it only saves your theme and your profile.</p></details>
     <details><summary data-t="q2">Is it free?</summary><p data-t="a2">Yes, the site is free and there is nothing to install: everything runs in your browser.</p></details>
-    <details><summary data-t="q3">Are my video files uploaded to a server?</summary><p data-t="a3">No. The file goes directly between the two of you and is not stored on our servers. Keep the tab open during the transfer.</p></details>
+    <details><summary data-t="q3">Are my video files uploaded to a server?</summary><p data-t="a3">No. The file goes directly between participants and is not stored on our servers. Keep the tab open during the transfer.</p></details>
     <details><summary data-t="q4">Which devices does it work on?</summary><p data-t="a4">On phones and computers, right in the browser. Screen sharing only works on a computer.</p></details>
-    <details><summary data-t="q5">Which videos can I watch?</summary><p data-t="a5">A YouTube, Dailymotion, Twitch, Kick or Facebook link, or a video file from your device.</p></details>
+    <details><summary data-t="q5">Which videos can I watch?</summary><p data-t="a5">A YouTube, Dailymotion, Twitch, Kick or Facebook link, or a video file from your device. PDFs and books open with the Reading tile.</p></details>
+    <details><summary data-t="q6">Can I control who joins and what happens in the room?</summary><p data-t="a6">Yes. The host can lock the room, approve each arrival, remove someone, and keep the choice of content, playback and games to themselves.</p></details>
+    <details><summary data-t="q7">Can we read books together?</summary><p data-t="a7">Yes. Open the Reading tile in the room: pages turn together, with an optional voice and a shared bookmark.</p></details>
   </div>
 
   <!-- ===== Appel final ===== -->
   <section class="final rv">
     <h2 data-t="fin">Ready to watch?</h2>
-    <p class="sub" data-t="fins">Open the room, invite your friend, and start the video.</p>
+    <p class="sub" data-t="fins">Open the room, invite your friends, and start the video.</p>
     <a class="watch" href="app.html"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-t="watch">Watch!</span></a>
   </section>
 

@@ -89,6 +89,10 @@
     }
     if (m.k === 'invite') { invite(m.name); if (host) R().conns().forEach(function (o) { if (o !== c) o.send({ t: 'folio', m: m }); }); return; }
     if (m.k === 'req') { if (!host) return; if (!box) build(); m.from = c.peer; deliver(m); return; }   // le moteur se prépare en arrière-plan, sans s'afficher
+    if (m.k === 'mark' || m.k === 'markreq') {          // marque-page partagé : relayé par l'hôte, remis au lecteur
+      if (host && m.k === 'mark') R().conns().forEach(function (o) { if (o !== c) o.send({ t: 'folio', m: m }); });
+      if (ready) post(m); return;
+    }
     if (m.k === 'poke' || m.k === 'scroll') {
       if (host && m.k === 'scroll') R().conns().forEach(function (o) { if (o !== c) o.send({ t: 'folio', m: m }); });
       if (ready) post(m); return;
