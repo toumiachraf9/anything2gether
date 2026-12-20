@@ -86,6 +86,21 @@
   #home .anim-tip { display: none; position: relative; width: min(340px, 100%, calc(clamp(120px, 26vh, 220px) * 1.6)); margin: 10px auto 6px; }
   #home .home-wrap:has(#chooser:not([hidden])) .anim-tip { display: block; }
   @media (min-width: 701px) { #home .home-wrap:has(#chooser:not([hidden])) .anim-tip { display: none; } }   /* masquée sur PC, affichée sur mobile */
+  /* MOBILE : la page tient dans l'écran, sans défilement. L'animation s'adapte à la place restante (masquée si l'écran est court) ;
+     si malgré tout le contenu est trop haut (très petit écran), seul l'accueil défile en interne, rien n'est coupé. */
+  @media (max-width: 700px) {
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    html #home { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    html #home::-webkit-scrollbar { display: none; }
+    #home .anim-tip { width: min(340px, 100%, calc((100dvh - 685px) * 1.6)); }
+  }
+  @media (max-width: 700px) and (max-height: 799px) { #home .home-wrap:has(#chooser:not([hidden])) .anim-tip { display: none; } }
+  @media (max-width: 700px) and (max-height: 640px) {
+    html #home { padding-top: calc(54px + env(safe-area-inset-top, 0px)); }
+    #home .home-head .app-icon { width: 56px; height: 56px; margin-bottom: 8px; }
+    #home .home-head { margin-bottom: 10px; }
+    #home .site-foot { margin: 10px 0 4px; }
+  }
   .at-frame { --o: 0s; position: relative; aspect-ratio: 16 / 10; container-type: inline-size; direction: ltr; overflow: hidden; border-radius: 14px; background: linear-gradient(160deg, rgba(40, 36, 58, .94), rgba(19, 17, 29, .94)); border: 1px solid rgba(255, 255, 255, .09); box-shadow: 0 12px 32px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06); text-align: center; font-weight: 600; }
   .at-frame::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 60% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
   .at-s { position: absolute; inset: 0; opacity: 0; animation: atScene 16s infinite both; }
@@ -2226,8 +2241,8 @@
 <script src="js/games-content.js?v=22e00d9c"></script>
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
-<script src="js/folio-bridge.js?v=d54b0beb"></script>
-<script src="js/app-3.js?v=f9e516ed"></script>
+<script src="js/folio-bridge.js?v=7b7e11f5"></script>
+<script src="js/app-3.js?v=19c1b9fe"></script>
 <script src="js/settings-drawer.js?v=04df2d35"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">

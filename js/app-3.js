@@ -1661,6 +1661,7 @@
   }
   // Clear : retire tout ce qui est chargé et revient à l'écran de départ
   function pClear(fromRemote) {
+    if (window.a2gFolio && window.a2gFolio.close) window.a2gFolio.close();   // « Clear » ramène aussi au choix de source quand la lecture est ouverte
     xferId++;
     for (var pk in sendConn) { if (sendConn[pk]) { sendConn[pk].dead = true; try { sendConn[pk].close(); } catch (e) {} } }
     sendConn = {};
@@ -2621,7 +2622,8 @@
   });
   function barSync() {
     var stk = $('plstack'); if (stk) stk.hidden = !isHost;   // boutons du lecteur : hôte seulement
-    var srcNow = !!(hasVideo || yt.active || embedSrc);
+    var srcVid = !!(hasVideo || yt.active || embedSrc);
+    var srcNow = srcVid || !!(window.a2gFolio && window.a2gFolio.isOpen && window.a2gFolio.isOpen());   // la lecture se comporte comme une vidéo : volet des commandes ouvert 15 s puis rangé
     if ($('plbtn')) $('plbtn').hidden = !srcNow;          // playlist : même règle que stop et clear (seulement pendant la lecture)
     if ($('plclear')) $('plclear').hidden = !srcNow;
     if ($('vp-pl')) $('vp-pl').hidden = !srcNow;   // boutons de la barre du lecteur : tout le monde
@@ -2632,7 +2634,7 @@
     barPrevSrc = srcNow;
     if (srcNow && barOpen && !barDown && Date.now() - barAct >= BAR_IDLE) barOpen = false;
     var off = srcNow && !barOpen;
-    var lay = document.querySelector('.layout'); if (lay) lay.classList.toggle('src-on', srcNow);   // sert au volet flottant sur mobile
+    var lay = document.querySelector('.layout'); if (lay) lay.classList.toggle('src-on', srcVid);   // sert au volet flottant sur mobile
     tg.hidden = !srcNow;
     bar.classList.toggle('bar-off', off);
     if (sb) sb.classList.toggle('bar-off', off && !sb.classList.contains('fs-panel'));   // en plein écran, le panneau Taille a son propre menu

@@ -5,6 +5,21 @@
   var SITE = location.protocol === 'file:' ? '*' : location.origin;   // ouvert depuis un dossier : pas d'origine utilisable
   var BIG = 3;                                                          // la barre de transfert n'apparaît qu'à partir de 3 morceaux (≈ 190 Ko)
   function tr(k, fb) { return R().tr ? R().tr(k, fb) : fb; }
+  function reading(on) { var l = document.getElementById('layout'); if (l) l.classList.toggle('reading', !!on); }   // le volet gagne de la place pendant la lecture
+  /* plein écran du volet : plein écran du navigateur si possible, sinon plein écran « pseudo » (CSS), qui marche partout (iPhone compris) */
+  var fsOn = false, fsReal = false;
+  function setFull(on) {
+    if (!box) return; on = !!on; if (on === fsOn) return; fsOn = on;
+    box.classList.toggle('full', on);
+    var fe = document.fullscreenElement || document.webkitFullscreenElement;
+    if (on) {
+      var rq = box.requestFullscreen || box.webkitRequestFullscreen;
+      if (rq) { try { fsReal = true; var pr = rq.call(box); if (pr && pr.catch) pr.catch(function () { fsReal = false; }); } catch (e) { fsReal = false; } }
+    } else if (fe === box) { fsReal = false; try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+    post({ k: 'full', on: on });
+  }
+  function onFsChange() { var fe = document.fullscreenElement || document.webkitFullscreenElement; if (fsOn && fsReal && fe !== box) setFull(false); }   // Échap
+  document.addEventListener('fullscreenchange', onFsChange); document.addEventListener('webkitfullscreenchange', onFsChange);
   function post(m) { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ folio: m }, SITE); }
   function targets(to) { return R().conns().filter(function (c) { return to ? c.peer === to : true; }); }
   function send(msg, to) { targets(to).forEach(function (c) { try { c.send(msg); } catch (e) {} }); }
@@ -33,18 +48,18 @@
   /* ----- panneau ----- */
   function build() {
     box = document.createElement('div'); box.className = 'folio-box'; box.hidden = true;
-    box.innerHTML = '<header><b>' + R().label() + '</b><button class="btn small" type="button">\u2715</button></header>' +
-      '<div class="folio-wait"><div class="spin"></div></div><iframe title="Folio" src="folio.html?embed=1" allow="fullscreen; clipboard-write; autoplay"></iframe>';
-    box.querySelector('button').onclick = function () { box.hidden = true; post({ k: 'hide' }); };
+    box.innerHTML = '<button class="folio-x" type="button" title="' + tr('read_close', 'Close') + '" aria-label="' + tr('read_close', 'Close') + '">\u2715</button>' +
+      '<div class="folio-wait"><div class="spin"></div></div><iframe title="' + R().label() + '" src="folio.html?embed=1" allow="fullscreen; clipboard-write; autoplay"></iframe>';
+    box.querySelector('.folio-x').onclick = function () { api.close(); };
     frame = box.querySelector('iframe');
     frame.addEventListener('load', function () { loaded = true; });
     setTimeout(function () { var w = box && box.querySelector('.folio-wait'); if (w) w.hidden = true; }, 20000);
-    document.body.appendChild(box);
+    (document.getElementById('stage') || document.body).appendChild(box);   // la lecture occupe le volet de la salle, le chat reste visible
   }
   function show() {
     if (!box) build();
     if (R().closeGames) R().closeGames();
-    var was = box.hidden; box.hidden = false;
+    var was = box.hidden; box.hidden = false; reading(true);
     if (was) post({ k: 'show' });
     clearInvite();
   }
@@ -69,6 +84,7 @@
     var m = e.data.folio, host = R().isHost();
     if (m.k === 'hello') post({ k: 'init', host: host });
     else if (m.k === 'ready') { ready = true; box.querySelector('.folio-wait').hidden = true; queue.splice(0).forEach(post); if (box.hidden) post({ k: 'hide' }); }
+    else if (m.k === 'full') setFull(m.on);
     else if (m.k === 'req') { if (m.args && m.args.bytes) sendBig(m, m.args, null); else send({ t: 'folio', m: m }); }
     else if (m.k === 'res') { var to = m.to; delete m.to; if (m.v && m.v.bytes) sendBig(m, m.v, to); else send({ t: 'folio', m: m }, to); }
     else send({ t: 'folio', m: m });
@@ -99,17 +115,20 @@
     }
     if (m.k === 'res' && !host) post(m);
   }
-  window.a2gFolio = {
+  var api = window.a2gFolio = {
     receive: receive,
+    isOpen: function () { return !!(box && !box.hidden); },
+    close: function () { if (!box || box.hidden) return; setFull(false); box.hidden = true; reading(false); post({ k: 'hide' }); },
     open: function () { show(); send({ t: 'folio', m: { k: 'invite', name: R().me ? R().me() : '' } }); },
     joined: function (c) { if (box && !box.hidden) { try { c.send({ t: 'folio', m: { k: 'invite', name: R().me ? R().me() : '' } }); } catch (e) {} } },
-    reset: function () { clearInvite(); if (box) box.remove(); box = frame = null; loaded = ready = false; queue = []; parts = {}; }
+    reset: function () { clearInvite(); reading(false); fsOn = fsReal = false; if (box) box.remove(); box = frame = null; loaded = ready = false; queue = []; parts = {}; }
   };
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#src-read')) window.a2gFolio.open(); });
   var css = document.createElement('style');
-  css.textContent = '.folio-box{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:var(--bg,#17100c);color:var(--fg,#eee)}.folio-box[hidden]{display:none}' +
-    '.folio-box header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top,0px))}' +
-    '.folio-box iframe{flex:1;border:0;width:100%;min-height:0}.folio-wait{position:absolute;inset:50px 0 0;display:flex;align-items:center;justify-content:center;pointer-events:none}.folio-wait[hidden]{display:none}' +
+  css.textContent = '.folio-box{position:absolute;inset:0;z-index:6;background:var(--bg,#17100c);color:var(--fg,#eee);overflow:hidden}.folio-box[hidden]{display:none}' +
+    '.folio-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.folio-x{position:absolute;top:8px;right:8px;z-index:7;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(37,26,19,.92);color:#f3e3c6;font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}.folio-x:hover{background:rgba(70,48,32,.95)}' +
+    '.folio-box.full{position:fixed;inset:0;z-index:200}@media(max-width:860px) and (orientation:portrait){.layout.reading:not([data-chat="2"]):not([data-chat="3"]){--chath:24%}}' +
+    '.folio-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1}.folio-wait[hidden]{display:none}' +
     '.folio-wait .spin{width:42px;height:42px;border-radius:50%;border:4px solid rgba(200,160,100,.25);border-top-color:#d9b26f;animation:folio-spin .8s linear infinite}@keyframes folio-spin{to{transform:rotate(360deg)}}' +
     '.folio-invite{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw;padding:10px 14px;border-radius:12px;background:var(--panel,#241a14);color:var(--fg,#f1e3cf);border:1px solid rgba(217,178,111,.45);box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}' +
     '#src-read{position:relative}#src-read.folio-pending::after{content:"";position:absolute;top:2px;right:6px;width:12px;height:12px;border-radius:50%;background:#e8b04a;box-shadow:0 0 0 3px rgba(232,176,74,.3);animation:folio-spin-pulse 1.2s ease-in-out infinite}@keyframes folio-spin-pulse{50%{transform:scale(1.25)}}';

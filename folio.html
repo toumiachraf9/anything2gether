@@ -117,6 +117,15 @@ body{margin:0;background:#211710}button:enabled{cursor:pointer}
 .focus-mode.rot .reader-controls{bottom:8px}
 .focus-mode.rot.rot-cw .desk{transform:translateX(100dvw) rotate(90deg)}
 .focus-mode .page-arrow{display:none}
+/* intégré dans le volet de la salle : le livre prend tout le volet ; « ouvrir un PDF » et la présence passent en puces flottantes qui s'effacent comme la barre du bas */
+.folio.focus-mode.pane .topbar{display:flex;position:fixed;top:8px;right:54px;left:auto;z-index:21;height:auto;width:auto;padding:0;border:0;background:none;transition:opacity .35s}
+.folio.focus-mode.pane .topbar .identity{display:none}
+.folio.focus-mode.pane .topbar .header-actions button{height:34px;padding:0 12px;font-size:13px;background:#251a13f2}
+.folio.focus-mode.pane .statusbar{display:flex;position:fixed;top:8px;left:10px;right:auto;z-index:21;height:auto;width:auto;max-width:44%;padding:5px 12px;border:1px solid #80604688;border-radius:999px;background:#1d150ff2;transition:opacity .35s}
+.folio.focus-mode.pane .statusbar .help-button,.folio.focus-mode.pane .statusbar .footer-sep,.folio.focus-mode.pane .statusbar .presence-detail{display:none}
+.folio.focus-mode.pane .statusbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folio.focus-mode.pane.idle .topbar,.folio.focus-mode.pane.idle .statusbar{opacity:0;pointer-events:none}
+@media(hover:hover){.folio.focus-mode.pane:not(.rot) .page-arrow{display:grid}}
 
 /* barre de lecture : toute la longueur disponible en affichage pivoté, sans chevauchement */
 .focus-mode.rot .reader-controls{width:min(640px,calc(100vh - 24px));width:min(640px,calc(100dvh - 24px))}
@@ -684,7 +693,7 @@ const textScale = () => S.focus ? SIZES[S.sizeIdx] : 1;
 let savedSize = 1; try { savedSize = Number(localStorage.getItem("folio-size")); } catch {}
 
 const S = {
-  narrow: matchMedia("(max-width: 690px)").matches, layout: "spread", focus: false, dialog: null, jump: "", copied: false,
+  narrow: matchMedia("(max-width: 690px)").matches, layout: "spread", focus: EMBED, dialog: null, jump: "", copied: false,
   room: new URLSearchParams(location.search).get("room"), book: loadingBook, page: 1, guided: null, guideBusy: false,
   flip: null, active: 1, status: "solo", busy: "", notice: "",
   reader: crypto.randomUUID(), sequence: 0, revision: -1, lock: false, busyFlag: false,
@@ -1325,6 +1334,7 @@ const pageProgress = h("div", { class: "page-progress" }, pageLabel, range);
 const percent = h("span", { class: "percent" });
 let fsEntered = false;
 function setFocus(v) {
+  if (EMBED) { toSite({ k: "full", on: !!v }); return; }   // intégré au salon : le livre remplit déjà le volet ; c'est la salle qui met le volet en plein écran
   try { if (v && typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission().catch(() => {}); } catch {}
   try { if (v && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
   const de = document.documentElement;
@@ -1336,8 +1346,17 @@ function setFocus(v) {
   });
   if (v) setTimeout(() => { if (S.focus && !S.sensorSeen && !isSingle() && innerHeight > innerWidth) setNotice("Capteur de position indisponible ici (il demande une page en HTTPS). Utilisez le bouton de rotation de la barre du bas."); }, 1800);
 }
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && fsEntered) { fsEntered = false; withFade(() => { S.focus = false; }); } });
-const focusBtn = h("button", { class: "tool", onClick: () => setFocus(!S.focus) });
+let paneFull = false;
+function paneFullSet(on) {   // la salle a mis le volet en plein écran (ou l'a rendu) : capteurs de rotation seulement le temps du plein écran
+  if (on === paneFull) return;
+  paneFull = on;
+  withFade(() => { S.rotDir = 1; S.settled = false; if (on) { S.sensorSeen = false; startSensors(); } else { S.manual = false; stopSensors(); } });
+}
+document.addEventListener("fullscreenchange", () => {
+  if (EMBED) return;
+  if (!document.fullscreenElement && fsEntered) { fsEntered = false; withFade(() => { S.focus = false; }); } });
+const focusOn = () => EMBED ? paneFull : S.focus;
+const focusBtn = h("button", { class: "tool", onClick: () => setFocus(!focusOn()) });
 const rotateBtn = h("button", { class: "tool", title: "Rotate view", "aria-label": "Rotate view", hidden: true, onClick: () => withFade(() => { S.manual = true; S.rotDir = S.rotDir === 1 ? -1 : 1; }) }, ic("RotateCcw", 17));
 const rtlBtn = h("button", { class: "tool", title: "Sens de lecture (arabe : de droite à gauche)", "aria-label": "Reading direction", onClick: () => withFade(() => { S.rtl = !S.rtl; try { localStorage.setItem("folio-rtl:" + S.book.title, S.rtl ? "1" : "0"); } catch {} }) }, ic("ArrowLeftRight", 17));
 /* ── teinte de lecture : jour → sépia → nuit (personnelle, gardée sur cet appareil) ── */
@@ -1429,7 +1448,7 @@ const presenceDot = h("span", { class: "presence-dot" }), presenceTitle = h("str
 const helpBtn = h("button", { class: "help-button", "aria-label": "Reading shortcuts", onClick: () => { S.dialog = "help"; render(); } }, ic("CircleHelp", 15), h("span", {}, "Reading shortcuts"));
 const statusbar = h("footer", { class: "statusbar" }, h("div", { class: "presence", "aria-live": "polite" }, presenceDot, presenceTitle, h("span", { class: "footer-sep" }), presenceDetail), helpBtn);
 const noticeHost = h("div"); noticeHost.style.display = "contents";
-const root = h("div", { class: "folio" }, topbar, desk, statusbar, noticeHost);
+const root = h("div", { class: "folio" + (EMBED ? " pane" : "") }, topbar, desk, statusbar, noticeHost);
 document.getElementById("root").replaceWith(root);
 
 /* ───────────── derived + render ───────────── */
@@ -1480,9 +1499,10 @@ function paint() {
   frameBtn.hidden = !(S.focus && textScale() > 1 && spreadEl.querySelector(".pdf-image.scan"));
   if (!S.focus && framing) framing.close(false);
   sizeMinus.disabled = S.sizeIdx === 0; sizePlus.disabled = S.sizeIdx === SIZES.length - 1;
-  focusBtn.title = S.focus ? "Exit focus mode (F)" : "Focus mode (F)";
-  focusBtn.setAttribute("aria-label", S.focus ? "Exit focus mode" : "Focus mode");
-  focusBtn.replaceChildren(S.focus ? ic("Minimize", 17) : ic("Maximize", 17));
+  const fOn = focusOn();
+  focusBtn.title = EMBED ? (fOn ? "Quitter le plein écran (F)" : "Plein écran (F)") : (fOn ? "Exit focus mode (F)" : "Focus mode (F)");
+  focusBtn.setAttribute("aria-label", EMBED ? (fOn ? "Quitter le plein écran" : "Plein écran") : (fOn ? "Exit focus mode" : "Focus mode"));
+  focusBtn.replaceChildren(fOn ? ic("Minimize", 17) : ic("Maximize", 17));
   gError.hidden = !view || !S.notice;
   if (view) {
     const paused = S.guided.pausedAt != null, conn = connected();
@@ -1664,7 +1684,8 @@ window.addEventListener("keydown", (e) => {
   if (framing || S.dialog || S.guided || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable=true]"))) return;
   if (e.key === "ArrowLeft") { e.preventDefault(); S.rtl ? onNext() : onPrev(); }
   if (e.key === "ArrowRight") { e.preventDefault(); S.rtl ? onPrev() : onNext(); }
-  if (e.key === "f" || e.key === "F") setFocus(!S.focus);
+  if (e.key === "Escape" && EMBED && paneFull) { toSite({ k: "full", on: false }); return; }
+  if (e.key === "f" || e.key === "F") setFocus(!focusOn());
   if (e.key === "Escape") setFocus(false);
 });
 const narrowQuery = matchMedia("(max-width: 690px)");
@@ -1782,6 +1803,7 @@ if (EMBED) {
       } catch (err) { toSite({ k: "res", to: m.from, id: m.id, ok: false, code: err.code || "ERROR", message: err.message }); }
     } else if (m.k === "hide") { voiceMuted = true; voiceHalt(); }
     else if (m.k === "show") { voiceMuted = false; }
+    else if (m.k === "full") paneFullSet(!!m.on);
     else if (m.k === "xfer") showXfer(m);
     else if (m.k === "hide") { voiceMuted = true; voiceHalt(); }
     else if (m.k === "show") voiceMuted = false;
