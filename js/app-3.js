@@ -2682,17 +2682,60 @@
     tickWorker.onmessage = tickLink;
   } catch (e) { tickWorker = null; }
   if (!tickWorker) setInterval(tickLink, 3000);
-  // fermeture de l'onglet : on prévient les autres tout de suite
+  // actualisation / fermeture : dans un salon, le navigateur demande d'abord confirmation (rien n'est coupé à ce stade)
+  window.addEventListener('beforeunload', function (e) {
+    if (closing || !document.body.classList.contains('in-room')) return;
+    e.preventDefault(); e.returnValue = '';
+  });
+  // départ confirmé : on prévient les autres, on quitte le salon et on libère l'ID tout de suite
   function leave(e) {
-    // l'hôte qui ferme l'onglet ferme le salon pour tout le monde ; l'ami ne fait que se retirer
-    // l'hôte qui ferme la page : la salle est fermée, elle ne sera pas restaurée à la réouverture
-    if (isHost && !(e && e.persisted)) { try { sessionStorage.removeItem('a2g-session'); } catch (x) {} }
-    if (!(e && e.persisted)) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (x) {} });
-    if (!(e && e.persisted)) { try { peer && peer.destroy(); } catch (x) {} }     // page mise en cache (retour arrière) : on garde la connexion
+    if (e && e.persisted) return;                          // page mise en cache (retour arrière) : on garde la connexion
+    try { sessionStorage.removeItem('a2g-session'); } catch (x) {}
+    conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (x) {} });
+    try { peer && peer.destroy(); } catch (x) {}
   }
   window.addEventListener('pagehide', leave);
-  window.addEventListener('beforeunload', leave);   // filet de sécurité : certains navigateurs mobiles ne déclenchent que l'un des deux
 
+
+  // animation de la page de choix : une seule scène, relancée en boucle toutes les 4 s
+  (function () {
+    var tipEl = document.querySelector('#home .anim-tip'), run = tipEl && tipEl.querySelector('.at-run');
+    if (!run || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    setInterval(function () {
+      if (document.hidden || !tipEl.offsetParent) return;
+      var n = run.cloneNode(true); tipEl.replaceChild(n, run); run = n;
+    }, 4000);
+  })();
+  // animation de la page de choix : sa taille s'adapte à la place libre de l'écran (masquée seulement s'il n'y a presque pas de place)
+  (function () {
+    var home = document.getElementById('home'), tip = document.querySelector('#home .anim-tip'), raf = 0;
+    if (!home || !tip) return;
+    function measure() {
+      tip.style.visibility = ''; tip.style.height = ''; tip.style.margin = '';
+      var lo = 0, hi = Math.min(340, tip.parentNode.clientWidth || 340), i;
+      function over(w) { tip.style.setProperty('--tip-w', w + 'px'); return home.scrollHeight > home.clientHeight; }
+      if (!over(hi)) lo = hi; else { for (i = 0; i < 8; i++) { var m = (lo + hi) / 2; if (over(m)) hi = m; else lo = m; } }
+      return Math.max(0, Math.floor(lo) - 2);
+    }
+    function fit() {
+      raf = 0;
+      var ch = document.getElementById('chooser');
+      if (window.innerWidth > 700 || !ch || ch.hidden) return;
+      home.classList.remove('tip-tight');
+      var w = measure();
+      if (w < 170) { home.classList.add('tip-tight'); w = Math.max(w, measure()); }   // écran court : on resserre l'en-tête pour garder l'animation
+      tip.style.setProperty('--tip-w', w + 'px');
+      var small = w < 100;
+      tip.style.visibility = small ? 'hidden' : ''; tip.style.height = small ? '0' : ''; tip.style.margin = small ? '0' : '';
+    }
+    function sched() { if (!raf) raf = requestAnimationFrame(fit); }
+    window.addEventListener('resize', sched); window.addEventListener('orientationchange', sched);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(sched); ro.observe(home); ['.home-head', '.home-bottom', '.home-wrap'].forEach(function (q) { var e = home.querySelector(q); if (e) ro.observe(e); }); }
+    window.addEventListener('load', sched);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(sched);
+    if (window.MutationObserver) new MutationObserver(sched).observe($('chooser'), { attributes: true, attributeFilter: ['hidden'] });
+    setTimeout(sched, 50); setTimeout(sched, 600);
+  })();
   /* ---------- réseau : connexion ---------- */
   /* Serveurs de connexion (STUN + TURN) : le TURN relaie la vidéo quand la connexion directe échoue (4G, certaines box).
      Remplace les identifiants TURN par les tiens si tu en as (plus fiable que le service public de test). */
@@ -2767,6 +2810,32 @@
       });
     });
   }
+  // jeton de l'appareil : le serveur reconnaît ainsi le propriétaire de l'ID et le lui rend tout de suite (ancienne session « fantôme »)
+  var tokenFree = true;   // faux si un autre onglet ouvert utilise déjà le jeton : il ne faut pas lui prendre son salon
+  if (navigator.locks) {
+    tokenFree = false;
+    navigator.locks.request('a2g-peer-token', { ifAvailable: true }, function (lock) {
+      if (!lock) return;
+      tokenFree = true;
+      return new Promise(function () {});   // gardé tant que l'onglet est ouvert
+    });
+  }
+  function deviceToken() {
+    if (!tokenFree) return '';
+    try {
+      var t = localStorage.getItem('a2g-token') || '';
+      if (!t) { t = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); localStorage.setItem('a2g-token', t); }
+      return t;
+    } catch (e) { return ''; }
+  }
+  // message d'attente : style neutre (pas l'alerte rouge)
+  (function () {
+    var el = $('home-error'); if (!el || !window.MutationObserver) return;
+    new MutationObserver(function () {
+      el.classList.toggle('is-wait', el.textContent.indexOf(tr('m_id_wait', 'Connexion de ton ID…')) === 0);
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+  })();
+  var evictions = 0;
   function startPeerNow(id, onOpen) {
     if (typeof Peer === 'undefined') {
       $('home-error').textContent = tr('m_direct_load_fail');
@@ -2775,8 +2844,22 @@
     var firstOpen = true;
     if (isHost) applyRoute(routePref()); else if (ICE_FULL) applyRoute('auto');
     PEER_OPTS.config.iceTransportPolicy = (isHost ? routePref() === 'relay' : relayOnly) ? 'relay' : 'all';   // hôte : réglage choisi ; ami : relais après un échec
-    peer = id ? new Peer(id, PEER_OPTS) : new Peer(PEER_OPTS);
+    var token = id ? deviceToken() : '';
+    peer = id ? new Peer(id, token ? Object.assign({}, PEER_OPTS, { token: token }) : PEER_OPTS) : new Peer(PEER_OPTS);
+    // ancienne session encore ouverte côté serveur : avec le même jeton il nous accepte mais n'envoie pas « open ».
+    // On ferme alors cette liaison (ce qui libère l'ID) et on recommence aussitôt.
+    if (token) {
+      var mine = peer;
+      setTimeout(function () {
+        if (peer !== mine || mine.open || mine.destroyed || !firstOpen) return;
+        if (++evictions > 3) return;
+        try { mine.destroy(); } catch (e) {}
+        $('home-error').textContent = tr('m_id_wait', 'Connexion de ton ID…') + ' ' + fmtId(roomId);
+        setTimeout(function () { if (peer === mine && isHost) startPeerNow(id, onOpen); }, 800);
+      }, 4000);
+    }
     peer.on('open', function (pid) {
+      evictions = 0;
       if (firstOpen) { firstOpen = false; onOpen(pid); }
       else if (!isHost && !openConns().length) { try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {} }   // lien de signalisation rétabli
     });
@@ -2795,8 +2878,8 @@
       else if (e.type === 'unavailable-id' && isHost) {
         // cet ID est déjà utilisé : ancienne session pas encore libérée, ou autre appareil. On réessaie, puis on en tire un autre.
         try { peer.destroy(); } catch (x) {}
-        if (++devTries > 10) { setNewDev(); roomId = myDev; devTries = 1; }
-        $('home-error').textContent = 'Connexion de ton ID ' + fmtId(roomId) + '…';
+        if (++devTries > 4) { setNewDev(); roomId = myDev; devTries = 1; }
+        $('home-error').textContent = tr('m_id_wait', 'Connexion de ton ID…') + ' ' + fmtId(roomId);
         setTimeout(function () { if (isHost && !$('home').hidden) openHost(); }, 2500);
       }
       else {

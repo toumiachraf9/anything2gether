@@ -118,7 +118,7 @@ body{margin:0;background:#211710}button:enabled{cursor:pointer}
 .focus-mode.rot.rot-cw .desk{transform:translateX(100dvw) rotate(90deg)}
 .focus-mode .page-arrow{display:none}
 /* intégré dans le volet de la salle : le livre prend tout le volet ; « ouvrir un PDF » et la présence passent en puces flottantes qui s'effacent comme la barre du bas */
-.folio.focus-mode.pane .topbar{display:flex;position:fixed;top:8px;right:54px;left:auto;z-index:21;height:auto;width:auto;padding:0;border:0;background:none;transition:opacity .35s}
+.folio.focus-mode.pane .topbar{display:flex;position:fixed;top:8px;right:10px;left:auto;z-index:21;height:auto;width:auto;padding:0;border:0;background:none;transition:opacity .35s}
 .folio.focus-mode.pane .topbar .identity{display:none}
 .folio.focus-mode.pane .topbar .header-actions button{height:34px;padding:0 12px;font-size:13px;background:#251a13f2}
 .folio.focus-mode.pane .statusbar{display:flex;position:fixed;top:8px;left:10px;right:auto;z-index:21;height:auto;width:auto;max-width:44%;padding:5px 12px;border:1px solid #80604688;border-radius:999px;background:#1d150ff2;transition:opacity .35s}
@@ -126,6 +126,25 @@ body{margin:0;background:#211710}button:enabled{cursor:pointer}
 .folio.focus-mode.pane .statusbar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .folio.focus-mode.pane.idle .topbar,.folio.focus-mode.pane.idle .statusbar{opacity:0;pointer-events:none}
 @media(hover:hover){.folio.focus-mode.pane:not(.rot) .page-arrow{display:grid}}
+/* lecture dans le volet : titre + livre + barre, tout tient dans la hauteur, aucun défilement */
+html:has(.folio.pane),html:has(.folio.pane) body{height:100%;overflow:hidden}
+.folio.focus-mode.pane{height:100svh;min-height:0;max-height:100svh;overflow:hidden}
+.folio.focus-mode.pane .desk{min-height:0;height:100svh;padding:44px 0 8px;justify-content:center;overflow:hidden}
+.folio.focus-mode.pane .book-heading{display:block;margin:0 auto 10px}
+.folio.focus-mode.pane .book-heading h1{font-size:clamp(20px,3.6vh,28px);margin-top:2px;line-height:1.1}.folio.focus-mode.pane .book-heading{margin-bottom:8px}
+.folio.focus-mode.pane .book-stage{width:100%;max-width:none!important;padding-inline:70px;flex:none}
+.folio.focus-mode.pane .book,.folio.focus-mode.pane .book.single{height:auto;max-width:890px;width:min(100%,890px,calc((100svh - 190px)*1.71));aspect-ratio:1.71}
+.folio.focus-mode.pane .book.single{width:min(100%,520px,calc((100svh - 190px)*.8));aspect-ratio:.8}
+.folio.focus-mode.pane .book:before{inset:0 -9px -12px;border:1px solid #8c5b3e;border-radius:11px;box-shadow:0 24px 45px #090503c7,0 9px 14px #110a05d1,inset 0 0 0 3px #27170e,inset 0 0 0 4px #895d4180}
+.folio.focus-mode.pane .book:after{display:block}
+.folio.focus-mode.pane .leaf.left{border-radius:var(--curve)}.folio.focus-mode.pane .leaf.right{border-radius:5px 9px 7px 5px}
+.folio.focus-mode.pane .ribbon{top:-9px}.folio.focus-mode.pane .gutter{bottom:-7px}
+.folio.focus-mode.pane .page-arrow{display:grid}.folio.focus-mode.pane .page-arrow.previous{left:14px}.folio.focus-mode.pane .page-arrow.next{right:14px}
+.folio.focus-mode.pane .reader-controls{position:relative;left:auto;bottom:auto;transform:none;margin:14px auto 0}
+.folio.focus-mode.pane.rot .page-arrow{display:none}
+@media(max-width:690px){.folio.focus-mode.pane .book-stage{padding-inline:40px}.folio.focus-mode.pane .page-arrow{width:34px;height:34px}.folio.focus-mode.pane .page-arrow.previous{left:3px}.folio.focus-mode.pane .page-arrow.next{right:3px}}
+@media(hover:hover){.folio.focus-mode.pane.idle .reader-controls,.folio.focus-mode.pane.idle .topbar{pointer-events:auto}}
+@media(max-height:440px){.folio.focus-mode.pane .book-heading{display:none}.folio.focus-mode.pane .desk{padding:6px 0 0}.folio.focus-mode.pane .book{width:min(100%,890px,calc((100svh - 14px)*1.71))}.folio.focus-mode.pane .book.single{width:min(100%,520px,calc((100svh - 14px)*.8))}.folio.focus-mode.pane .reader-controls{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);margin:0}}
 
 /* barre de lecture : toute la longueur disponible en affichage pivoté, sans chevauchement */
 .focus-mode.rot .reader-controls{width:min(640px,calc(100vh - 24px));width:min(640px,calc(100dvh - 24px))}
@@ -214,6 +233,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.size-btn[hidden]{displ
 .tool.mark-go{width:auto;padding:0 7px;gap:3px;display:inline-flex;align-items:center;font-size:12px;font-weight:700}
 .tool.mark-go[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.book-stage{transition:none}}
+
 </style></head>
 <body><div id="root"></div>
 <script>/* Folio — The Reading Room · standalone port (vanilla JS) of the React/Vite project.
@@ -1234,7 +1254,7 @@ const fileInput = h("input", { type: "file", "aria-label": "Choose a PDF file", 
 const openBtn = h("button", { class: "quiet-button", onClick: () => fileInput.click() }, ic("Upload", 16), h("span", {}, "Open PDF"));
 const topbar = h("header", { class: "topbar" },
   h("div", { class: "identity" }),
-  h("div", { class: "header-actions" }, fileInput, openBtn));
+  h("div", { class: "header-actions" }, fileInput, openBtn, EMBED && h("button", { class: "quiet-button pane-close", title: "Fermer la lecture", "aria-label": "Fermer la lecture", onClick: () => toSite({ k: "close" }) }, ic("X", 17))));
 
 const h1 = h("h1"), byline = h("div", { class: "byline" });
 const heading = h("div", { class: "book-heading" }, h("div", { class: "eyebrow" }, h("i"), ic("BookOpenText", 13, { sw: 1.7 }), h("span", {}, "NOW READING"), h("i")), h1, byline);
@@ -1465,7 +1485,7 @@ function render() { if (queued) return; queued = true; queueMicrotask(() => { qu
 function paint() {
   refreshGuide();
   const d = derive(), view = guideView(), b = S.book, busy = S.busy;
-  root.classList.toggle("focus-mode", S.focus); const canRotate = S.focus && d.single === false && innerHeight > innerWidth; root.classList.toggle("rot", canRotate && S.rotDir !== 0); root.classList.toggle("rot-cw", S.rotDir === 1); rotateBtn.hidden = !canRotate; window.__wake && window.__wake();
+  root.classList.toggle("focus-mode", S.focus); const canRotate = S.focus && (!EMBED || paneFull) && d.single === false && innerHeight > innerWidth;   // intégré au salon : la rotation n'a lieu qu'en plein écran (sinon le livre déborde du volet quand il devient haut) root.classList.toggle("rot", canRotate && S.rotDir !== 0); root.classList.toggle("rot-cw", S.rotDir === 1); rotateBtn.hidden = !canRotate; window.__wake && window.__wake();
   V.prev = d.prev && d.enabled && !busy; V.next = d.next && d.enabled && !busy;
   // header
   openBtn.disabled = !!busy || !!view;
@@ -1502,7 +1522,7 @@ function paint() {
   const fOn = focusOn();
   focusBtn.title = EMBED ? (fOn ? "Quitter le plein écran (F)" : "Plein écran (F)") : (fOn ? "Exit focus mode (F)" : "Focus mode (F)");
   focusBtn.setAttribute("aria-label", EMBED ? (fOn ? "Quitter le plein écran" : "Plein écran") : (fOn ? "Exit focus mode" : "Focus mode"));
-  focusBtn.replaceChildren(fOn ? ic("Minimize", 17) : ic("Maximize", 17));
+  if (focusBtn._k !== fOn) { focusBtn._k = fOn; focusBtn.replaceChildren(fOn ? ic("Minimize", 17) : ic("Maximize", 17)); }
   gError.hidden = !view || !S.notice;
   if (view) {
     const paused = S.guided.pausedAt != null, conn = connected();
@@ -1730,7 +1750,7 @@ window.__hideBar = hideBar;
 window.addEventListener("pointerdown", (e) => { press = { x: e.clientX, y: e.clientY, t: Date.now(), moved: false }; }, { passive: true });
 window.addEventListener("pointermove", (e) => {
   if (press && e.pointerType !== "mouse" && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) { press.moved = true; hideBar(); return; }
-  if (e.pointerType === "mouse" && !press && Date.now() > suppressUntil) wake();
+  if (e.pointerType === "mouse" && !press && (Date.now() > suppressUntil || e.clientY > innerHeight - 100 || e.clientY < 56)) wake();
 }, { passive: true });
 window.addEventListener("pointerup", (e) => {
   const p = press; press = null;
@@ -1802,7 +1822,7 @@ if (EMBED) {
         if (m.method !== "sync" && m.method !== "open") { S.syncNow?.(); toSite({ k: "poke" }); }
       } catch (err) { toSite({ k: "res", to: m.from, id: m.id, ok: false, code: err.code || "ERROR", message: err.message }); }
     } else if (m.k === "hide") { voiceMuted = true; voiceHalt(); }
-    else if (m.k === "show") { voiceMuted = false; }
+    else if (m.k === "show") { voiceMuted = false; wake(); }
     else if (m.k === "full") paneFullSet(!!m.on);
     else if (m.k === "xfer") showXfer(m);
     else if (m.k === "hide") { voiceMuted = true; voiceHalt(); }
@@ -1827,6 +1847,8 @@ const boot = () => (booting = defaultBook().then((book) => { if (S.book === load
   .catch(() => { if (S.book === loadingBook) { swap(sample, 1); setNotice("Couldn’t load the PDF engine, showing the built-in sample. Check your internet connection and reload."); } }));
 if (!EMBED) { boot(); if (S.room) S.stopSync = startSync(S.room); }
 else toSite({ k: "hello" });
+if (EMBED) setTimeout(() => wake(), 0);
+
 window.__folio = { S, derive, turn, guide, G, guideView }; // handy for debugging
 })();
 </script></body></html>

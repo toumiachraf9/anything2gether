@@ -566,6 +566,7 @@
   /* message d'erreur de l'accueil : petite bulle qui apparaît puis s'efface */
   #home-error:not(:empty) { display: block; width: fit-content !important; max-width: 100%; justify-self: center; box-sizing: border-box; padding: 7px 14px; margin-block: -7px; border-radius: 10px; background: rgba(255, 92, 92, .12); border: 1px solid rgba(255, 92, 92, .35); animation: errPop .35s cubic-bezier(.2, .8, .2, 1); transition: opacity .4s ease; }
   #home-error.is-fading { opacity: 0; }
+  #home-error.is-wait:not(:empty) { color: inherit; background: rgba(138, 180, 248, .12); border-color: rgba(138, 180, 248, .35); }
   @keyframes errPop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
   .bgl .dim { position: absolute; inset: 0; background: #000; opacity: var(--dim); }
   #home, #room { position: relative; z-index: 1; }
@@ -2132,7 +2133,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/lang-boot.js"></script>
-<script src="js/app-3.js?v=67f19f44"></script>
+<script src="js/app-3.js?v=a656aab8"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
