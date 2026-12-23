@@ -69,6 +69,9 @@
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  #home-theme { display: none !important; }   /* remplacé par le menu (settings-drawer.js) : on le cache dès le départ */
+  .a2g-menu { display: inline-flex; align-items: center; justify-content: center; padding: 6px 9px; }
+  .a2g-menu-home { position: absolute; z-index: 3; top: calc(10px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); }
   html.boot-wait #home .home-bottom { visibility: hidden; min-height: 23px; }
   html.boot-wait.boot-hist #home .home-bottom { min-height: 138px; }
   html.i18n-wait #home { visibility: hidden; }   /* évite le flash de l'anglais avant la traduction (retiré par js/i18n-early.js) */
@@ -1739,6 +1742,7 @@
 
 <main id="home">
   <button class="btn small home-theme" id="home-theme" type="button" data-i18n="theme">🎨 Theme</button>
+  <button class="btn small a2g-menu a2g-menu-home" id="a2g-ph" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
   <div class="home-acct">
     <select class="lang-sel" id="lang-sel" aria-label="Langue"></select>
     <button class="btn acct-btn is-loading" id="acct-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acct-menu" aria-busy="true" aria-label="Loading account…" title="Loading account…"></button>
@@ -2234,7 +2238,7 @@
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
 <script src="js/app-3.js?v=44edb8b9"></script>
-<script src="js/settings-drawer.js?v=04df2d35"></script>
+<script src="js/settings-drawer.js?v=d9b09bd0"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }

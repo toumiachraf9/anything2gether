@@ -96,6 +96,7 @@
   }
   function makeMenuButtons() {
     var home = $('home');
+    var ph = $('a2g-ph'); if (ph) ph.remove();   // bouton provisoire de app.html : remplacé par le vrai
     if (home) {
       var hb = el('button', 'btn small a2g-menu a2g-menu-home'); hb.type = 'button'; hb.innerHTML = ICON; hb.setAttribute('aria-label', T('menu')); hb.title = T('menu');
       hb.addEventListener('click', open); home.insertBefore(hb, home.firstChild);
