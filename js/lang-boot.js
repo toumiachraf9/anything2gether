@@ -13,5 +13,9 @@
     de.classList.add('i18n-wait');
     setTimeout(function () { de.classList.remove('i18n-wait'); }, 2000);   // sécurité : jamais bloqué
   }
+  // le bas de l'accueil (salons récents, astuce) se remplit un peu plus tard : on réserve sa place pour que rien ne saute
+  de.classList.add('boot-wait');
+  try { var hs = JSON.parse(localStorage.getItem('a2g-history') || '[]'); if (hs && hs.length) de.classList.add('boot-hist'); } catch (e) {}
+  setTimeout(function () { de.classList.remove('boot-wait'); }, 2500);   // sécurité
   document.write('<script src="js/lang-' + l + '.js"><\/script>');
 })();

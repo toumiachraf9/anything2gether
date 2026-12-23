@@ -6561,4 +6561,5 @@
     toast: function (t) { showToast('Salle', t); }
   });
   applyCfgUI();
+  setTimeout(function () { document.documentElement.classList.remove('boot-wait'); }, 250);   // bas de l'accueil prêt (on laisse finir les mises en page tardives)
 })();

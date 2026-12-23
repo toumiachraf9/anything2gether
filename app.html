@@ -69,6 +69,8 @@
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  html.boot-wait #home .home-bottom { visibility: hidden; min-height: 23px; }
+  html.boot-wait.boot-hist #home .home-bottom { min-height: 138px; }
   html.i18n-wait #home { visibility: hidden; }   /* évite le flash de l'anglais avant la traduction (retiré par js/i18n-early.js) */
 
   /* ---------- accueil ---------- */
@@ -2231,7 +2233,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=a656aab8"></script>
+<script src="js/app-3.js?v=44edb8b9"></script>
 <script src="js/settings-drawer.js?v=04df2d35"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
