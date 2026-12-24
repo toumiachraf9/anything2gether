@@ -31,8 +31,10 @@
 <title>anything2gether</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+@font-face { font-family: "Unbounded"; src: url("assets/fonts/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: block; }
+
   /* Disposition : l'écran entier est utilisé sans défilement (vidéo + chat). Le fichier est transféré en P2P et lisible pendant la réception. */
   :root {
     --bg: #12111a;
@@ -48,8 +50,8 @@
     --accent-ink: #0b1020;
     --peer: #5fd3c4;
     --danger: #ff7a7a;
-    --f-display: "Unbounded", "Trebuchet MS", sans-serif;
-    --f-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-display: "Poppins", "Trebuchet MS", sans-serif;
+    --f-body: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -982,7 +984,17 @@
   .pf-err[hidden], .pf-main[hidden] { display: none; }
   .pf-main { display: grid; gap: 14px; }
   @media (prefers-reduced-motion: reduce) { .pf-sk, .pf-loading .pf-face, .pf-btn.busy::after { animation: none; } }
+  /* logo et nom du site : gardent Unbounded (le reste du site passe en Poppins) */
+  .brand, .logo-t { font-family: "Unbounded", "Trebuchet MS", sans-serif !important; }
 </style>
+<style id="fonts-v2">
+  /* polices : Unbounded réservée au logo, aux grands titres et aux codes ; les titres de taille courante utilisent la police du texte (plus lisible) */
+  .card h2, .xtitle, .qhead b, .qpanel .qhead b, .thead b, .gbox #gtitle, .gbox .mname, .lconf-q, .leave-txt, .prof-h, .how h2, .gi-text, .ap-title h1 { font-family: var(--f-body); font-weight: 700; letter-spacing: 0; }
+  /* arabe : police arabe dédiée (Cairo) au lieu de la police du système, pour un rendu identique sur tous les appareils */
+  html[lang=ar] *, html[lang=ar] .brand span { font-family: "Cairo", system-ui, "Noto Sans Arabic", sans-serif !important; }
+  html[lang=ja] *, html[lang=zh] * { font-family: system-ui, "Noto Sans JP", "Noto Sans SC", sans-serif !important; }
+</style>
+<link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <div class="authpage" id="authpage">

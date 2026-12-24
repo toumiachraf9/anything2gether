@@ -37,11 +37,13 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js" crossorigin>
-<script src="js/fonts-async.js?v=c59fac9a"></script>
-<noscript><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<script src="js/fonts-async.js?v=04e14c36"></script>
+<noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <script src="js/img-fallback.js"></script>
 <script src="js/lang-boot.js"></script>
 <style>
+@font-face { font-family: "Unbounded"; src: url("assets/fonts/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: block; }
+
   /* Disposition : l'écran entier est utilisé sans défilement (vidéo + chat). Le fichier est transféré en P2P et lisible pendant la réception. */
   :root {
     --bg: #12111a;
@@ -57,8 +59,8 @@
     --accent-ink: #0b1020;
     --peer: #5fd3c4;
     --danger: #ff7a7a;
-    --f-display: "Unbounded", "Trebuchet MS", sans-serif;
-    --f-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-display: "Poppins", "Trebuchet MS", sans-serif;
+    --f-body: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -91,14 +93,13 @@
   /* présentation animée de la page de choix : une « salle » en miniature, 100 % vectorielle (nette à toute taille, suit le thème) */
   #home .anim-tip { display: none; position: relative; width: min(340px, 100%, calc(clamp(120px, 26vh, 220px) * 1.6)); margin: 10px auto 6px; }
   #home .home-wrap:has(#chooser:not([hidden])) .anim-tip { display: block; }
-  @media (min-width: 701px) { #home .home-wrap:has(#chooser:not([hidden])) .anim-tip { display: none; } }   /* masquée sur PC, affichée sur mobile */
   /* MOBILE : la page tient dans l'écran, sans défilement. L'animation s'adapte à la place restante (masquée si l'écran est court) ;
      si malgré tout le contenu est trop haut (très petit écran), seul l'accueil défile en interne, rien n'est coupé. */
   @media (max-width: 700px) {
     html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
     html #home { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
     html #home::-webkit-scrollbar { display: none; }
-    #home .anim-tip { width: var(--tip-w, min(340px, 100%)); }
+    #home .anim-tip { width: var(--tip-w, min(460px, 100%)); }
   }
   @media (max-width: 700px) and (max-height: 640px) {
     html #home { padding-top: calc(54px + env(safe-area-inset-top, 0px)); }
@@ -218,7 +219,7 @@
   input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   input[type="text"]::placeholder { color: #6d6785; }
   .code-input { font-family: var(--f-display); letter-spacing: 0.25em; text-transform: uppercase; text-align: center; font-size: 18px; }
-  .btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 10px 16px; font-weight: 700; }
+  .btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 10px 16px; font-weight: 600; }
   .btn:hover { border-color: var(--muted); }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .btn.primary:hover { filter: brightness(1.06); }
@@ -676,12 +677,15 @@
   .bgl .amb { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.2s ease; }
   .bgl .amb.on { opacity: .42; }
   .bgl .amb-s { position: absolute; top: 0; left: 0; width: 130%; height: 100%; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.8s ease; will-change: transform, opacity; }
-  .bgl .amb-s.vis { opacity: 1; animation: ambPan 30s ease-in-out infinite alternate; }
+  .bgl .amb-s.vis { opacity: 1; }
+  .bgl .amb-s { animation: ambPan 30s ease-in-out infinite alternate; }   /* glissement continu, même pendant le fondu : pas de saut */
   @keyframes ambPan { from { transform: translateX(0); } to { transform: translateX(-23%); } }
-  @media (prefers-reduced-motion: reduce) { .bgl .amb-s.vis { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .bgl .amb-s { animation: none; } }
   /* message d'erreur de l'accueil : petite bulle qui apparaît puis s'efface */
   #home-error:not(:empty) { display: block; width: fit-content !important; max-width: 100%; justify-self: center; box-sizing: border-box; padding: 7px 14px; margin-block: -7px; border-radius: 10px; background: rgba(255, 92, 92, .12); border: 1px solid rgba(255, 92, 92, .35); animation: errPop .35s cubic-bezier(.2, .8, .2, 1); transition: opacity .4s ease; }
   #home-error.is-fading { opacity: 0; }
+  #home:has(#intro-box:not([hidden])) .home-bottom { display: none !important; }   /* écran de la vidéo explicative (bouton i) : pas de salles récentes ni d'astuce */
+  #home-retry { justify-self: center; width: auto; min-width: 0; max-width: 100%; padding: 6px 16px; font-size: 13px; }
   #home-error.is-wait:not(:empty) { color: inherit; background: rgba(138, 180, 248, .12); border-color: rgba(138, 180, 248, .35); }
   @keyframes errPop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
   .bgl .dim { position: absolute; inset: 0; background: #000; opacity: var(--dim); }
@@ -729,6 +733,9 @@
   .btn.primary.is-busy { --spc: var(--accent-ink); }
   .btn.is-busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--spc) 30%, transparent); border-top-color: var(--spc); border-radius: 50%; animation: spinLoop .7s linear infinite; }
   .btn.is-busy:disabled { opacity: .9; cursor: progress; }
+  .btn.is-busy.lbl { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--fg) !important; }
+  .btn.primary.is-busy.lbl { color: var(--accent-ink) !important; }
+  .btn.is-busy.lbl::after { position: static; margin: 0; width: 14px; height: 14px; flex: none; }
   .ap-card.busy input { opacity: .65; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .acct-btn.is-loading, .acct-menu, .spin, .btn.is-busy::after { animation-duration: 2.4s; } .acct-menu { animation: none; } }
 
@@ -1433,7 +1440,8 @@
     #home .home-bottom .hist { margin-bottom: 8px; }
     #note { min-height: 0; }
     #home .home-wrap { gap: 14px; }
-    #home .home-wrap #home-error:empty { display: none; }
+  
+  #home .home-wrap #home-error:empty { display: none; }
     #home .home-bottom { margin-top: 6px; }
   }
   @media (max-width: 520px) { #home { grid-template-rows: 0 auto auto 1fr auto auto; } }
@@ -1570,6 +1578,8 @@
   .gspin-ring { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(127,127,127,.3); border-top-color: var(--accent, #3b82f6); animation: gspin 0.9s linear infinite; }
   @keyframes gspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .gspin-ring { animation-duration: 3s; } }
+  /* logo et nom du site : gardent Unbounded (le reste du site passe en Poppins) */
+  .brand, .logo-t { font-family: "Unbounded", "Trebuchet MS", sans-serif !important; }
 </style>
 <style id="chat-v2">
 #pane-chat{position:relative}
@@ -1737,6 +1747,58 @@
 </style>
 <style id="visual-v2">
   /* ===== finitions visuelles ===== */
+  /* animation d'accueil : une seule scène fixe, sans coupure ni relance (plus de scintillement) ; seuls les points font l'aller-retour Vous <-> Ami */
+  .at-frame { aspect-ratio: 16 / 4.4; }
+  .at-s1, .at-s1 :not(.at-pk) { animation: none !important; }
+  .at-s1 { opacity: 1; transform: none; }
+  .at-s1 .at-av, .at-s1 .at-lbl, .at-s1 .at-pill { opacity: 1; transform: none; }
+  .at-s1 .at-link::after { transform: none; }
+  .at-s1 .at-pk { opacity: 1; animation-duration: 1.9s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-delay: 0s; animation-fill-mode: none; }
+  .at-s1 .at-pk.a { animation-name: a2gPkA; }
+  .at-s1 .at-pk.b { animation-name: a2gPkB; }
+  /* scène plus grande : avatars et textes agrandis, hauteur resserrée pour que l'animation puisse occuper plus de largeur */
+  .at-s1 .at-av, .at-s1 .at-av.me, .at-s1 .at-av.peer { width: 22cqw; height: 22cqw; top: 1.5cqw; }
+  .at-s1 .at-lbl, .at-s1 .at-lbl.l, .at-s1 .at-lbl.r { top: 27.5cqw; width: 19cqw; font-size: 3.9cqw; }
+  .at-s1 .at-link { top: 12.1cqw; height: 1cqw; }
+  .at-s1 .at-pk { width: 3cqw; height: 3cqw; margin-top: -1cqw; }
+  .at-s1 .at-pill { top: 0; font-size: 3.5cqw; padding: 1.2cqw 3.2cqw; }
+  .at-s1 .at-pill svg { width: 3.8cqw; height: 3.8cqw; }
+  /* animation d'accueil v2 : une salle, quatre personnes autour d'un écran (même cadre large et bas qu'avant) */
+  .at-room { position: absolute; inset: 0; }
+  .hm-av { position: absolute; top: 5.2cqw; width: 17cqw; height: 17cqw; border-radius: 50%; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, currentColor 16%, #1b1926); border: .5cqw solid color-mix(in srgb, currentColor 55%, transparent); }
+  .hm-av svg { width: 62%; height: 62%; fill: currentColor; }
+  .hm-av::after { content: ""; position: absolute; inset: -.5cqw; border-radius: 50%; border: .6cqw solid currentColor; opacity: 0; animation: a2gRing 2.4s ease-out infinite; animation-delay: var(--d); }
+  .hm-av.r1 { --c: #f0709a; --d: 0s;   left: 10cqw; }
+  .hm-av.r4 { --c: var(--peer); --d: 1.2s; right: 10cqw; }
+  .hm-ln { position: absolute; top: 13.5cqw; height: .7cqw; border-radius: 1cqw; background: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 1.2cqw, transparent 1.2cqw 2.4cqw); }
+  .hm-ln.l { left: 28.5cqw; width: 12cqw; }
+  .hm-ln.r { right: 28.5cqw; width: 12cqw; }
+  .hm-scr { position: absolute; left: 50%; top: 7.8cqw; width: 17cqw; height: 11.8cqw; margin-left: -8.5cqw; border-radius: 2.4cqw; display: grid; place-items: center; color: #fff; background: #241a3a; border: .6cqw solid #f0709a; animation: a2gScr 2.4s ease-in-out infinite; }
+  .hm-scr svg { width: 5.5cqw; height: 5.5cqw; fill: currentColor; }
+  .hm-scr { padding: 0; margin-top: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color .2s, background .2s; }
+  .hm-scr:hover, .hm-scr:focus-visible { background: #33244f; border-color: #ff8fb4; }
+  .hm-scr:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @keyframes a2gRing { 0% { transform: scale(1); opacity: .65; } 100% { transform: scale(1.5); opacity: 0; } }
+  @keyframes a2gScr { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  @media (prefers-reduced-motion: reduce) { .hm-av::after, .hm-scr { animation: none; } }
+  #home .home-wrap #home-error:empty { display: none; }
+  @media (max-width: 700px) { #home .home-wrap { gap: 12px; } }
+  /* ligne plus longue : avatars rapprochés des bords, ligne de 30 % à 70 % */
+  .at-s1 .at-av.me, .at-s1 .at-lbl.l { left: 8cqw; }
+  .at-s1 .at-av.peer, .at-s1 .at-lbl.r { right: 8cqw; }
+  .at-s1 .at-link { left: 33cqw; right: 33cqw; }
+  @keyframes a2gPkA { from { transform: translateX(0); } to { transform: translateX(31cqw); } }
+  @keyframes a2gPkB { from { transform: translateX(31cqw); } to { transform: translateX(0); } }
+  .at-s1 .at-pill { position: absolute; left: 50%; margin: 0; transform: none; }   /* centré par « translate: -50% » d'origine */
+  #home .anim-tip { margin-block: 2px; margin-inline: calc((100% - var(--tip-w, 460px)) / 2); max-width: none; }   /* peut dépasser la colonne : l'animation prend la largeur de l'écran */
+  @media (min-width: 701px) { #home .anim-tip { width: min(520px, 100%, calc(clamp(160px, 44vh, 330px) * 1.6)); margin-inline: auto; } }   /* PC : plus grande, suit la hauteur de la fenêtre */
+  /* présentation « Comment ça marche » : liste aérée, avec marges intérieures */
+  #home .intro-box .how { padding: 20px 24px 24px; }
+  #home .intro-box .how h2 { margin: 0 0 14px; }
+  #home .intro-box .features { gap: 13px; }
+  #home .intro-box .features li { padding-inline-start: 30px; line-height: 1.5; font-size: 15px; }
+  #home .intro-box .features li::before { top: 1px; }
+
   /* fond vivant : deux halos (rose / turquoise, comme le logo) qui dérivent lentement derrière l'accueil */
   body:not(.in-room)::before { content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
     background: radial-gradient(38% 34% at 22% 28%, color-mix(in srgb, #f0709a 20%, transparent), transparent 70%),
@@ -1762,16 +1824,20 @@
   /* salons récents : vraies puces avec un point de couleur */
   .hist-list > * { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding-inline: 12px 14px; font-variant-numeric: tabular-nums; }
   .hist-list > *::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--peer); box-shadow: 0 0 0 3px color-mix(in srgb, var(--peer) 22%, transparent); }
-  /* pastille « en ligne » sur le logo */
-  .a2g-iconwrap { position: relative; display: block; width: max-content; margin: 0 auto; }
-  .a2g-net { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; border-radius: 50%; background: #4ade80; border: 2px solid #12111a; box-shadow: 0 0 8px rgba(74, 222, 128, .75); }
-  .a2g-net.off { background: #9aa0a6; box-shadow: none; }
   /* transitions entre les pages (choix, créer, rejoindre) : glissement doux */
   html { --ch-x: 18px; } html[dir=rtl] { --ch-x: -18px; }
   @keyframes chIn { from { opacity: 0; transform: translateX(var(--ch-x)) scale(.98); } to { opacity: 1; transform: none; } }
   @keyframes chOut { to { opacity: 0; transform: translateX(calc(var(--ch-x) * -1)) scale(.98); } }
   @media (prefers-reduced-motion: reduce) { body:not(.in-room)::before { animation: none; } .btn, .btn:active:not(:disabled) { transition: none; transform: none; } }
 </style>
+<style id="fonts-v2">
+  /* polices : Unbounded réservée au logo, aux grands titres et aux codes ; les titres de taille courante utilisent la police du texte (plus lisible) */
+  .card h2, .xtitle, .qhead b, .qpanel .qhead b, .thead b, .gbox #gtitle, .gbox .mname, .lconf-q, .leave-txt, .prof-h, .how h2, .gi-text, .ap-title h1 { font-family: var(--f-body); font-weight: 700; letter-spacing: 0; }
+  /* arabe : police arabe dédiée (Cairo) au lieu de la police du système, pour un rendu identique sur tous les appareils */
+  html[lang=ar] *, html[lang=ar] .brand span { font-family: "Cairo", system-ui, "Noto Sans Arabic", sans-serif !important; }
+  html[lang=ja] *, html[lang=zh] * { font-family: system-ui, "Noto Sans JP", "Noto Sans SC", sans-serif !important; }
+</style>
+<link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 
@@ -1800,7 +1866,7 @@
   </div>
   <div class="home-head">
       <a class="home-logo" href="index.html?intro=1" aria-label="Home" title="Home"><img class="app-icon" src="assets/icon-02-02f68231.png" alt="" width="72" height="72" fetchpriority="high"></a>
-      <div class="brand-row"><h1 class="brand" id="brand">anything<span>2</span>gether</h1><button class="how-ico" id="how-btn" type="button" aria-controls="intro-box" aria-expanded="false" title="How it works" aria-label="How it works"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg></button></div>
+      <div class="brand-row"><h1 class="brand" id="brand">anything<span>2</span>gether</h1></div>
       
       <p class="invite" id="invite" hidden><span data-i18n="inv_pre">You are invited to room</span> <b id="invite-code"></b> · <button class="linkbtn" id="invite-own" type="button" data-i18n="inv_own">Create my own room</button></p>
   </div>
@@ -1814,49 +1880,45 @@
       <button class="btn primary" id="choose-create" type="button" data-i18n="create_h">Create a room</button>
       <button class="btn primary" id="choose-join" type="button" data-i18n="join_h">Join a room</button>
     </div>
-    <div class="anim-tip" aria-hidden="true"><div class="at-run">
+    <div class="anim-tip"><div class="at-run">
       <div class="at-frame">
-        <div class="at-s at-s1">
-          <span class="at-av me"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="7"/><path d="M6 36c0-8 6-13 14-13s14 5 14 13z"/></svg></span><span class="at-av peer"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="7"/><path d="M6 36c0-8 6-13 14-13s14 5 14 13z"/></svg></span>
-          <span class="at-lbl l at-in" style="--t:.3s" data-i18n="at_you">You</span><span class="at-lbl r at-in" style="--t:.55s" data-i18n="at_friend">Friend</span>
-          <div class="at-link"><i class="at-pk a"></i><i class="at-pk b"></i></div>
-          <span class="at-pill at-in" style="--t:1.7s"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>P2P</span>
-        </div>
+        <div class="at-room"><span class="hm-av r1"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="7"/><path d="M6 36c0-8 6-13 14-13s14 5 14 13z"/></svg></span><span class="hm-av r4"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="14" r="7"/><path d="M6 36c0-8 6-13 14-13s14 5 14 13z"/></svg></span><i class="hm-ln l"></i><i class="hm-ln r"></i><button type="button" class="hm-scr" id="how-btn" aria-controls="intro-box" aria-expanded="false" title="How it works" aria-label="How it works"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button></div>
       </div>
-      <div class="at-cap"><span class="at-c" style="--o:0s" data-i18n="at_c1">Connect directly, no server in between</span></div>
     </div></div>
     <div class="choose-load" id="choose-load" hidden><span class="spin" aria-label="Chargement"></span></div>
     <div class="cards" id="cards" hidden>
-      <section class="card" id="card-create">
+      <section class="card" id="card-create" data-step="1">
         <button class="choose-back" type="button" hidden aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
         <h2 data-i18n="create_h">Create a room</h2>
-        <div class="devid">
+        <div class="devid s1-only">
           <span data-i18n="id_label">Your room ID</span>
-          <div class="devid-val"><b id="dev-id">--- --- ---</b></div>
+          <div class="devid-val"><b id="dev-id">--- --- ---</b><button type="button" class="copy-id" id="copy-id" data-i18n-aria="copy" data-i18n-title="copy" aria-label="Copy" title="Copy"><svg class="i-copy" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15"/></svg><svg class="i-ok" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
         </div>
-        <label class="tchk" for="fixed-code"><input type="checkbox" id="fixed-code"> <span data-i18n="fixed_chk">Always keep the same code</span></label>
-        <div class="fixed-info" id="fixed-info">
+        <button class="btn primary next s1-only" id="create-next" type="button" data-i18n="step_next">Next</button>
+        <label class="tchk s2-only" for="fixed-code"><input type="checkbox" id="fixed-code"> <span data-i18n="fixed_chk">Always keep the same code</span></label>
+        <div class="fixed-info s2-only" id="fixed-info">
           <label for="fixed-val" data-i18n="fixed_lbl">Your code (6 letters or digits, editable)</label>
           <div class="fixed-row">
             <input type="text" id="fixed-val" name="code-fixe" class="code-input" maxlength="6" placeholder="MONCOD" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" autocapitalize="characters" spellcheck="false">
-            <button class="btn small" id="fixed-new" type="button" data-i18n="random">Random</button>
+            <button class="btn small" id="fixed-new" type="button" data-i18n-aria="random" data-i18n-title="random" aria-label="Random" title="Random"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></button>
             
           </div>
         </div>
-        <button class="btn primary" id="btn-create" type="button" data-i18n="create_btn">Create room</button>
+        <button class="btn primary s2-only" id="btn-create" type="button" data-i18n="create_btn">Create room</button>
       </section>
-      <section class="card" id="card-join">
+      <section class="card" id="card-join" data-step="1">
         <button class="choose-back" type="button" hidden aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
         <h2 id="join-title" data-i18n="join_h">Join a room</h2>
-        <div class="field" id="field-id">
+        <div class="field s1-only" id="field-id">
           <label for="room-id" data-i18n="join_id_lbl">Room ID (9 digits)</label>
-          <input type="text" id="room-id" name="id-salle" class="code-input" inputmode="numeric" maxlength="11" placeholder="123 456 789" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
+          <div class="idbox"><input type="text" id="room-id" name="id-salle" class="code-input" inputmode="numeric" maxlength="11" placeholder="123 456 789" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true"><button type="button" class="paste-id" id="paste-id" data-i18n="paste">Paste</button></div>
         </div>
-        <div class="field" id="field-code">
+        <div class="field s2-only" id="field-code">
           <label for="code" data-i18n="join_code_lbl">Access code (6 characters)</label>
           <input type="text" id="code" name="code-salle" class="code-input" maxlength="6" placeholder="K7M2QX" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" spellcheck="false">
         </div>
-        <button class="btn primary" id="btn-join" type="button" data-i18n="join_btn">Join</button>
+        <button class="btn primary next s1-only" id="join-next" type="button" data-i18n="step_next">Next</button>
+        <button class="btn primary s2-only" id="btn-join" type="button" data-i18n="join_btn">Join</button>
       </section>
     </div>
     <aside class="ad-slot" id="ad-slot" hidden aria-label="Publicité"><span class="ad-label">Publicité</span><div class="ad-box" id="ad-box"></div></aside>
@@ -2274,7 +2336,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=44edb8b9"></script>
+<script src="js/app-3.js?v=6d550e04"></script>
 <script src="js/settings-drawer.js?v=d9b09bd0"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
@@ -2321,8 +2383,88 @@
     #home:has(#cards:not([hidden])) .home-bottom .note { font-size: 12px; line-height: 1.3; margin-block: 4px; }
     #home:has(#cards:not([hidden])) .site-foot { margin: 4px 0 0; }
   }
+
+  /* ===== volets Créer / Rejoindre v3 ===== */
+  #home #cards .card { max-width: 360px; padding: 14px 16px 16px; gap: 12px; border-radius: 20px; }
+  #home #cards .card h2 { display: grid; place-items: center; min-height: 34px; margin: 0 0 2px; padding: 0 44px 12px; font-size: 16px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  #home #cards .choose-back { top: 14px; left: 14px; width: 34px; height: 34px; }
+  html[dir=rtl] #home #cards .choose-back { left: auto; right: 14px; }
+  #home #cards .devid { padding: 12px 14px; gap: 2px; border: 1px dashed color-mix(in srgb, #f0709a 65%, transparent); border-radius: 14px; background: rgba(255, 255, 255, .04); }
+  #home #cards .devid span, #home #cards .field label, #home #cards .fixed-info label { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+  #home #cards .field label, #home #cards .fixed-info label, #home #cards .devid span { text-align: start; }
+  #home #cards .devid { text-align: start; }
+  #home #cards .devid-val { justify-content: space-between; }
+  #home #cards .devid b { font-size: 22px; letter-spacing: .1em; }
+  .copy-id { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--fg); cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+  .copy-id:hover { background: rgba(255, 255, 255, .14); }
+  .copy-id:active { transform: scale(.93); }
+  .copy-id .i-ok { display: none; }
+  .copy-id.ok { color: #4ade80; }
+  .copy-id.ok .i-copy { display: none; }
+  .copy-id.ok .i-ok { display: block; }
+  #home #cards .tchk { gap: 12px; font-size: 14px; }
+  #home #cards .tchk input { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: rgba(255, 255, 255, .16); cursor: pointer; transition: background .2s; }
+  #home #cards .tchk input::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  #home #cards .tchk input:checked { background: #f0709a; }
+  #home #cards .tchk input:checked::after { transform: translateX(18px); }
+  html[dir=rtl] #home #cards .tchk input:checked::after { transform: translateX(-18px); }
+  #home #cards .tchk input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #home #cards .fixed-info { gap: 6px; font-size: 12px; }
+  #home #cards .fixed-row { align-items: stretch; gap: 8px; }
+  #home #cards #fixed-new { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 12px; }
+  .codecells { position: relative; flex: 1; min-width: 0; height: 44px; }
+  #home #cards .codecells input[type="text"] { position: absolute; inset: 0; z-index: 2; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; font-size: 16px; text-align: center; }
+  .codecells input::selection { background: transparent; }
+  .cc-cells { position: absolute; inset: 0; display: flex; gap: 6px; pointer-events: none; direction: ltr; }
+  .cc-cells i { position: relative; flex: 1; min-width: 0; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .14); border-radius: 11px; background: rgba(255, 255, 255, .045); font: 500 18px/1 var(--f-display); font-style: normal; color: var(--fg); transition: border-color .15s, box-shadow .15s; }
+  .codecells:focus-within .cc-cells i.on { border-color: var(--peer); box-shadow: 0 0 0 3px color-mix(in srgb, var(--peer) 22%, transparent); }
+  .codecells:focus-within .cc-cells i.on:empty::after { content: ""; width: 1.5px; height: 20px; background: var(--peer); animation: ccBlink 1s steps(1) infinite; }
+  @keyframes ccBlink { 50% { opacity: 0; } }
+  .idbox { position: relative; }
+  #home #cards .idbox input[type="text"] { box-sizing: border-box; width: 100%; height: 44px; padding: 0 84px 0 14px; border-radius: 12px; font-size: 18px; letter-spacing: .12em; text-align: start; }
+  html[dir=rtl] #home #cards .idbox input[type="text"] { padding: 0 14px 0 84px; }
+  .paste-id { position: absolute; top: 8px; inset-inline-end: 8px; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .1); color: var(--fg); font-size: 12px; cursor: pointer; }
+  .paste-id[hidden] { display: none; }
+  .paste-id:hover { background: rgba(255, 255, 255, .16); }
+  #home #cards #btn-create, #home #cards #btn-join { width: 100%; max-width: none; min-height: 46px; margin: 2px 0 0; border-radius: 14px; font-size: 15px; padding: 8px 14px; }
+  #home #cards #btn-join.idle:not(.busy) { opacity: .42; filter: saturate(.5); box-shadow: none; }
+  @media (max-width: 700px) and (max-height: 700px) {
+    #home:has(#cards:not([hidden])) #cards .card { padding: 10px 12px 12px; gap: 8px; }
+    #home:has(#cards:not([hidden])) #cards .card h2 { min-height: 32px; padding-bottom: 8px; }
+    #home:has(#cards:not([hidden])) #cards .choose-back { top: 10px; left: 12px; width: 32px; height: 32px; }
+    #home:has(#cards:not([hidden])) #cards .devid { padding: 7px 12px; gap: 0; }
+    #home:has(#cards:not([hidden])) #cards .devid b { font-size: 19px; }
+    #home:has(#cards:not([hidden])) .copy-id { width: 32px; height: 32px; }
+    #home:has(#cards:not([hidden])) .codecells, #home:has(#cards:not([hidden])) #cards #fixed-new { height: 38px; }
+    #home:has(#cards:not([hidden])) #cards #fixed-new { width: 38px; }
+    #home:has(#cards:not([hidden])) #cards .idbox input[type="text"] { height: 38px; font-size: 16px; }
+    #home:has(#cards:not([hidden])) .paste-id { top: 5px; }
+    #home:has(#cards:not([hidden])) .cc-cells i { font-size: 16px; border-radius: 9px; }
+    #home:has(#cards:not([hidden])) #cards #btn-create, #home:has(#cards:not([hidden])) #cards #btn-join { min-height: 40px; }
+  }
+
+  /* ===== volets en deux étapes ===== */
+  #card-create[data-step="1"] .s2-only, #card-join[data-step="1"] .s2-only, #card-create[data-step="2"] .s1-only, #card-join[data-step="2"] .s1-only { display: none !important; }
+  #card-join:has(#invite:not([hidden])) .step-recap { display: none !important; }
+  @keyframes stepIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  html[dir=rtl] #cards .card { --stepx: -14px; }
+  #cards .card.stepin > :not(h2):not(.choose-back) { animation: stepIn .28s cubic-bezier(.2, .8, .2, 1) both; }
+  html[dir=rtl] #cards .card.stepin > :not(h2):not(.choose-back) { animation-name: stepInRtl; }
+  @keyframes stepInRtl { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #cards .card.stepin > * { animation: none !important; } }
+  .step-recap { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px dashed color-mix(in srgb, #f0709a 55%, transparent); border-radius: 12px; background: rgba(255, 255, 255, .04); color: var(--fg); font: inherit; cursor: pointer; transition: background .15s; }
+  .step-recap:hover { background: rgba(255, 255, 255, .08); }
+  .step-recap .rc-l { color: var(--muted); font-size: 12px; }
+  .step-recap b { font-family: var(--f-display); font-weight: 500; font-size: 15px; letter-spacing: .08em; }
+  .step-recap svg { opacity: .6; flex: none; }
+  #home #cards #create-next, #home #cards #join-next { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; max-width: none; min-height: 46px; margin: 2px 0 0; border-radius: 14px; font-size: 15px; padding: 8px 14px; }
+  #home #cards #create-next.busy:disabled, #home #cards #join-next.busy:disabled { opacity: .85; }
+  #home #cards #join-next.idle { opacity: .42; filter: saturate(.5); box-shadow: none; }
+  @media (max-width: 700px) and (max-height: 700px) {
+    #home:has(#cards:not([hidden])) #cards #create-next, #home:has(#cards:not([hidden])) #cards #join-next { min-height: 40px; }
+    #home:has(#cards:not([hidden])) .step-recap { padding: 6px 10px; }
+  }
 </style>
-<script src="js/visual-v2.js?v=b12435be"></script>
 <script src="js/namefield-adaptive.js?v=f46f33f1"></script>
 </body>
 </html>

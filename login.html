@@ -37,10 +37,12 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="js/img-fallback.js"></script>
 <style>
+@font-face { font-family: "Unbounded"; src: url("assets/fonts/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: block; }
+
   /* Disposition : l'écran entier est utilisé sans défilement (vidéo + chat). Le fichier est transféré en P2P et lisible pendant la réception. */
   :root {
     --bg: #12111a;
@@ -56,8 +58,8 @@
     --accent-ink: #0b1020;
     --peer: #5fd3c4;
     --danger: #ff7a7a;
-    --f-display: "Unbounded", "Trebuchet MS", sans-serif;
-    --f-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-display: "Poppins", "Trebuchet MS", sans-serif;
+    --f-body: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -1448,6 +1450,8 @@
   .gspin-ring { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(127,127,127,.3); border-top-color: var(--accent, #3b82f6); animation: gspin 0.9s linear infinite; }
   @keyframes gspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .gspin-ring { animation-duration: 3s; } }
+  /* logo et nom du site : gardent Unbounded (le reste du site passe en Poppins) */
+  .brand, .logo-t { font-family: "Unbounded", "Trebuchet MS", sans-serif !important; }
 </style>
 <style id="chat-v2">
 #pane-chat{position:relative}
@@ -1614,6 +1618,14 @@
 #pane-chat .send .poll-title { animation: fadeIn .2s ease both; }
 </style>
 <style>html.login-page #home, html.login-page #room { display: none !important; }</style>
+<style id="fonts-v2">
+  /* polices : Unbounded réservée au logo, aux grands titres et aux codes ; les titres de taille courante utilisent la police du texte (plus lisible) */
+  .card h2, .xtitle, .qhead b, .qpanel .qhead b, .thead b, .gbox #gtitle, .gbox .mname, .lconf-q, .leave-txt, .prof-h, .how h2, .gi-text, .ap-title h1 { font-family: var(--f-body); font-weight: 700; letter-spacing: 0; }
+  /* arabe : police arabe dédiée (Cairo) au lieu de la police du système, pour un rendu identique sur tous les appareils */
+  html[lang=ar] *, html[lang=ar] .brand span { font-family: "Cairo", system-ui, "Noto Sans Arabic", sans-serif !important; }
+  html[lang=ja] *, html[lang=zh] * { font-family: system-ui, "Noto Sans JP", "Noto Sans SC", sans-serif !important; }
+</style>
+<link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 

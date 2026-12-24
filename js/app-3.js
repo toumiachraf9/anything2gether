@@ -2697,22 +2697,13 @@
   window.addEventListener('pagehide', leave);
 
 
-  // animation de la page de choix : une seule scène, relancée en boucle toutes les 4 s
-  (function () {
-    var tipEl = document.querySelector('#home .anim-tip'), run = tipEl && tipEl.querySelector('.at-run');
-    if (!run || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    setInterval(function () {
-      if (document.hidden || !tipEl.offsetParent) return;
-      var n = run.cloneNode(true); tipEl.replaceChild(n, run); run = n;
-    }, 4000);
-  })();
   // animation de la page de choix : sa taille s'adapte à la place libre de l'écran (masquée seulement s'il n'y a presque pas de place)
   (function () {
     var home = document.getElementById('home'), tip = document.querySelector('#home .anim-tip'), raf = 0;
     if (!home || !tip) return;
     function measure() {
       tip.style.visibility = ''; tip.style.height = ''; tip.style.margin = '';
-      var lo = 0, hi = Math.min(340, tip.parentNode.clientWidth || 340), i;
+      var lo = 0, hi = Math.min(460, home.clientWidth - 16), i;
       function over(w) { tip.style.setProperty('--tip-w', w + 'px'); return home.scrollHeight > home.clientHeight; }
       if (!over(hi)) lo = hi; else { for (i = 0; i < 8; i++) { var m = (lo + hi) / 2; if (over(m)) hi = m; else lo = m; } }
       return Math.max(0, Math.floor(lo) - 2);
@@ -2725,8 +2716,7 @@
       var w = measure();
       if (w < 170) { home.classList.add('tip-tight'); w = Math.max(w, measure()); }   // écran court : on resserre l'en-tête pour garder l'animation
       tip.style.setProperty('--tip-w', w + 'px');
-      var small = w < 100;
-      tip.style.visibility = small ? 'hidden' : ''; tip.style.height = small ? '0' : ''; tip.style.margin = small ? '0' : '';
+      if (w < 120) tip.style.setProperty('--tip-w', '120px');   // jamais masquée : elle contient le bouton « Comment ça marche »
     }
     function sched() { if (!raf) raf = requestAnimationFrame(fit); }
     window.addEventListener('resize', sched); window.addEventListener('orientationchange', sched);
@@ -4000,6 +3990,7 @@
     setNameHidden(!!$('name').value.trim());   // pseudo saisi : le champ disparaît dès qu'on ouvre créer / rejoindre
   }
   function showChooser() {                   // retour au choix initial : codes cachés
+    hideRetry();
     setNameHidden(false);
     $('chooser').hidden = false;
     $('choose-load').hidden = true;
@@ -4242,24 +4233,25 @@
   // même Wi-Fi : la liaison directe peut être bloquée par le routeur. Si la connexion ne s'ouvre pas,
   // on refait une fois la tentative en passant par le relais (accessible depuis le réseau local aussi).
   var relayOnly = false, joinTry = 0;
-  function joinRoom(id, code) {
+  function joinRoom(id, code, afterRelayFail) {
+    if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
     isHost = false; roomId = id; roomCode = code; roomMode = 'stream';
     joinedOnce = false; noReconnect = false; lastTry = Date.now();
     teardownRx(); pvReset();
     var myTry = ++joinTry;
     startPeer(null, function () {
-      enterRoom();
       var jc = peer.connect(peerId(roomId), { reliable: true });
       setupConn(jc);
+      jc.on('open', function () { if (myTry === joinTry && !isHost) enterRoom(); });   // la salle ne s'affiche qu'une fois l'hôte joint
       setTimeout(function () {
         if (myTry !== joinTry || jc.open || isHost) return;
         if (!relayOnly) {
           relayOnly = true;
           try { peer.destroy(); } catch (e) {}
           peer = null;
-          joinRoom(id, code);
+          joinRoom(id, code, true);
         } else {
-          sysOnce('join-fail', tr('m_relay_fail'), 60000);
+          if ($('room').hidden) backHome(tr('m_relay_fail')); else sysOnce('join-fail', tr('m_relay_fail'), 60000);
         }
       }, 10000);
     });
@@ -4575,12 +4567,24 @@
     $('home-error').insertAdjacentElement('afterend', b);
     return b;
   }
+  var retryTm = null;
   function showRetry() {
     if (!lastAttempt) return;
     var b = retryBtnEl(), l = (document.documentElement.lang || 'en').slice(0, 2);
     b.textContent = RETRY_TXT[l] || RETRY_TXT.en; b.hidden = false;
+    clearTimeout(retryTm); retryTm = setTimeout(hideRetry, 15000);   // disparaît tout seul après 15 s
   }
-  function hideRetry() { var b = $('home-retry'); if (b) b.hidden = true; }
+  function hideRetry() {
+    clearTimeout(retryTm);
+    var b = $('home-retry'); if (!b || b.hidden) return;
+    b.hidden = true;
+    // le message d'erreur qui accompagnait le bouton s'efface avec lui (fondu)
+    var e = $('home-error'), t = e ? e.textContent : '';
+    if (t && !/…\s*$|\.\.\.\s*$/.test(t)) {
+      e.classList.add('is-fading');
+      setTimeout(function () { if (e.textContent === t) e.textContent = ''; e.classList.remove('is-fading'); }, 450);
+    }
+  }
   ['name', 'code'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('input', hideRetry); });
   function fadeOut(el, ms, next) {           // sortie animée, puis on cache l'élément et on enchaîne
     el.classList.add('ch-out');
@@ -4592,7 +4596,7 @@
     var on = $(which === 'create' ? 'choose-create' : 'choose-join');
     var other = $(which === 'create' ? 'choose-join' : 'choose-create');
     on.dataset.orig = on.textContent;
-    on.textContent = 'Chargement…';
+    on.textContent = tr('btn_loading', 'Chargement…');
     on.classList.add('busy'); on.disabled = true;
     other.classList.add('dimmed'); other.disabled = true;
     setTimeout(function () {
@@ -4631,6 +4635,163 @@
   $('fixed-new').addEventListener('click', function () { var c = genCode(); if ($('fixed-code').checked) saveCode(c); $('fixed-val').value = c; });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-join').click(); });
   $('room-id').addEventListener('input', function (e) { e.target.value = fmtId(cleanId(e.target.value)); });
+  /* volets en deux étapes : 1) l'ID  2) le code (les champs restent tous dans la page, seul l'affichage change) */
+  function setStep(card, n, focus) {
+    if (!card || card.dataset.step === String(n)) return;
+    card.dataset.step = n;
+    card.classList.remove('stepin'); void card.offsetWidth; card.classList.add('stepin');
+    setTimeout(function () { card.classList.remove('stepin'); }, 400);
+    updateRecaps();
+    if (focus) { var t = card.id === 'card-join' ? (n === 2 ? $('code') : $('room-id')) : (n === 2 ? $('fixed-val') : null); if (t) try { t.focus(); } catch (e) {} }
+  }
+  function updateRecaps() {
+    var a = $('join-recap-id'), b = $('create-recap-id');
+    if (a) a.textContent = fmtId(cleanId($('room-id').value)) || '--- --- ---';
+    if (b) b.textContent = $('dev-id').textContent;
+  }
+  // vérifie qu'une salle existe avec cet ID : true = oui, false = non, null = impossible de vérifier
+  function checkRoomExists(id) {
+    return new Promise(function (resolve) {
+      var done = false, probe = null, tmr = null;
+      function finish(v) {
+        if (done) return; done = true; clearTimeout(tmr);
+        try { if (probe) probe.destroy(); } catch (e) {}
+        resolve(v);
+      }
+      tmr = setTimeout(function () { finish(null); }, 9000);
+      ICE_READY.then(function () { return ensurePeer(); }).then(function () {
+        if (done) return;
+        probe = new Peer(PEER_OPTS);                                      // connexion temporaire, sans ID fixe
+        probe.on('error', function (e) { finish(e && e.type === 'peer-unavailable' ? false : null); });
+        probe.on('open', function () {
+          var c = probe.connect(peerId(id), { reliable: true });
+          c.on('open', function () { finish(true); });
+        });
+      }).catch(function () { finish(null); });
+    });
+  }
+  var joinChecking = false;
+  function joinNext() {
+    if (cleanId($('room-id').value).length !== 9) { $('home-error').textContent = tr('m_enter_id'); $('room-id').focus(); return; }
+    var btn = $('join-next');
+    if (joinChecking || btn.disabled || btn.classList.contains('is-busy')) return;
+    var id = cleanId($('room-id').value);
+    $('home-error').textContent = ''; $('room-id').value = fmtId(id);
+    var orig = btn.textContent;
+    joinChecking = true;
+    btn.textContent = tr('btn_loading', 'Chargement…');
+    btn.classList.add('is-busy', 'lbl'); btn.disabled = true;
+    // le spinner reste au moins 0,3 s, et tant que l'ID n'est pas vérifié
+    Promise.all([checkRoomExists(id), new Promise(function (r) { setTimeout(r, 400); })]).then(function (res) {
+      joinChecking = false;
+      btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false;
+      var ok = res[0];
+      if (ok === true) { setStep($('card-join'), 2, true); return; }
+      $('home-error').textContent = ok === false ? tr('m_no_room') : tr('m_server_slow');
+      $('room-id').focus();
+    });
+  }
+  function loadThen(btn, fn) {                              // spinner identique à l'accueil (.btn.is-busy) avec libellé traduit, puis l'étape suivante
+    if (btn.disabled || btn.classList.contains('is-busy')) return;
+    var orig = btn.textContent;
+    btn.textContent = tr('btn_loading', 'Chargement…');
+    btn.classList.add('is-busy', 'lbl'); btn.disabled = true;
+    setTimeout(function () { btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false; fn(); }, 400);
+  }
+  $('join-next').addEventListener('click', joinNext);
+  $('create-next').addEventListener('click', function () { loadThen($('create-next'), function () { setStep($('card-create'), 2, true); }); });
+  $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinNext(); } });
+  ['join-recap', 'create-recap'].forEach(function (id) {
+    var r = $(id); if (r) r.addEventListener('click', function () { setStep($(id === 'join-recap' ? 'card-join' : 'card-create'), 1, true); });
+  });
+  ['card-create', 'card-join'].forEach(function (id) {
+    var card = $(id);
+    card.addEventListener('click', function (e) {          // flèche retour : étape 2 -> étape 1 ; étape 1 -> choix Créer / Rejoindre (comportement d'origine)
+      var b = e.target.closest && e.target.closest('.choose-back');
+      if (b && card.dataset.step === '2') {
+        e.stopPropagation(); e.preventDefault();
+        if (b.disabled) return;
+        b.classList.add('busy'); b.disabled = true;              // même chargement sur la flèche que pour le retour au choix
+        setTimeout(function () { b.classList.remove('busy'); b.disabled = false; $('home-error').textContent = ''; setStep(card, 1, true); }, 500);
+      }
+    }, true);
+    new MutationObserver(function () {                      // à l'ouverture d'un volet : étape 1, sauf si l'ID est déjà connu (dernier ID, lien de profil, invitation)
+      if (card.hidden) return;
+      var two = id === 'card-join' && ($('invite') && !$('invite').hidden || cleanId($('room-id').value).length === 9);
+      card.dataset.step = two ? '2' : '1'; updateRecaps();
+    }).observe(card, { attributes: true, attributeFilter: ['hidden'] });
+  });
+  /* volets Créer / Rejoindre : code en 6 cases (l'input réel reste la source de vérité), copier l'ID, coller l'ID ou le code */
+  (function () {
+    var pairs = [];
+    function paint(p) {
+      var v = cleanCode(p.inp.value), f = document.activeElement === p.inp;
+      var pos = Math.min(f && p.inp.selectionStart != null ? p.inp.selectionStart : v.length, 5);
+      var key = v + '|' + pos + '|' + f; if (p.key === key) return; p.key = key;
+      for (var i = 0; i < 6; i++) { var c = p.cells.children[i]; c.textContent = v.charAt(i); c.classList.toggle('on', i === pos); }
+    }
+    function pasteInto(inp, s, other) {
+      var both = other && s.match(/(\d{3}\s?\d{3}\s?\d{3})[\s,;:\-]+([A-Za-z0-9]{6})\b/);
+      if (both) { other.value = fmtId(cleanId(both[1])); inp.value = both[2].toUpperCase(); return; }
+      var t = String(s).trim().split(/\s+/), last = t[t.length - 1];
+      inp.value = /^[A-Za-z0-9]{6}$/.test(last) ? last.toUpperCase() : cleanCode(s);
+    }
+    ['fixed-val', 'code'].forEach(function (id) {
+      var inp = $(id); if (!inp || !inp.parentNode) return;
+      var wrap = document.createElement('div'); wrap.className = 'codecells';
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+      var cells = document.createElement('div'); cells.className = 'cc-cells'; cells.setAttribute('aria-hidden', 'true');
+      for (var i = 0; i < 6; i++) cells.appendChild(document.createElement('i'));
+      wrap.appendChild(cells);
+      var p = { inp: inp, cells: cells, key: '' }; pairs.push(p);
+      function end() { setTimeout(function () { try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} paint(p); }, 0); }
+      ['input', 'focus', 'blur', 'keyup'].forEach(function (ev) { inp.addEventListener(ev, function () { paint(p); }); });
+      inp.addEventListener('focus', end); inp.addEventListener('click', end);
+      inp.addEventListener('input', function () { var c = cleanCode(inp.value); if (c !== inp.value) inp.value = c; });
+      inp.addEventListener('paste', function (e) {
+        var cd = e.clipboardData || window.clipboardData; if (!cd) return;
+        e.preventDefault(); pasteInto(inp, cd.getData('text') || '', id === 'code' ? $('room-id') : null);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+    document.addEventListener('selectionchange', function () { pairs.forEach(function (p) { if (document.activeElement === p.inp) paint(p); }); });
+    function tick() {
+      var cards = $('cards'); if (!cards || cards.hidden) return;
+      pairs.forEach(paint);
+      var ok = cleanId($('room-id').value).length === 9 && cleanCode($('code').value).length === 6;
+      $('btn-join').classList.toggle('idle', !ok);
+      $('join-next').classList.toggle('idle', cleanId($('room-id').value).length !== 9);
+      if ($('invite') && !$('invite').hidden && $('card-join').dataset.step !== '2') $('card-join').dataset.step = '2';
+      updateRecaps();
+    }
+    setInterval(tick, 200); tick();
+    /* copier l'ID de la salle */
+    var cp = $('copy-id');
+    if (cp) cp.addEventListener('click', function () {
+      var t = cleanId($('dev-id').textContent); if (!t) return;
+      function ok() { cp.classList.add('ok'); setTimeout(function () { cp.classList.remove('ok'); }, 1300); }
+      function fb() {
+        var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+        document.body.appendChild(ta); ta.select(); try { if (document.execCommand('copy')) ok(); } catch (e) {} ta.remove();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+    });
+    /* coller l'ID (et le code s'il est dans le texte copié) */
+    var pb = $('paste-id');
+    if (pb) {
+      if (!(navigator.clipboard && navigator.clipboard.readText)) pb.hidden = true;
+      else pb.addEventListener('click', function () {
+        navigator.clipboard.readText().then(function (s) {
+          var d = cleanId(s), both = s.match(/(\d{3}\s?\d{3}\s?\d{3})[\s,;:\-]+([A-Za-z0-9]{6})\b/);
+          if (d.length === 9) { $('room-id').value = fmtId(d); if (both) $('code').value = both[2].toUpperCase(); }
+          $('room-id').dispatchEvent(new Event('input', { bubbles: true })); $('code').dispatchEvent(new Event('input', { bubbles: true }));
+          if (d.length === 9) setStep($('card-join'), 2, false);
+          (d.length !== 9 ? $('room-id') : cleanCode($('code').value).length < 6 ? $('code') : $('btn-join')).focus();
+        }, function () { $('room-id').focus(); });
+      });
+    }
+  })();
+
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
   $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter' && inviteMode) $('btn-join').click(); });
   $('btn-pick').addEventListener('click', openModePicker);
@@ -6385,12 +6546,26 @@
       if (!t) return;
       e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
       if (/…\s*$|\.\.\.\s*$/.test(t)) return;
+      if (!e.classList.contains('is-wait')) return;   // message d'erreur : reste affiché jusqu'à une action de l'utilisateur
       tm = setTimeout(function () {
         var rb0 = $('home-retry'); if (!(e.id === 'home-error' && rb0 && !rb0.hidden)) e.classList.add('is-fading');
         setTimeout(function () { var rb = $('home-retry'), keep = e.id === 'home-error' && rb && !rb.hidden; if (e.textContent === t && !keep) { e.textContent = ''; e.classList.remove('is-fading'); } }, 450);
       }, 5000);
     }
     new MutationObserver(sync).observe(e, { childList: true, characterData: true, subtree: true });
+    // une action de l'utilisateur (saisie, clic sur l'accueil) efface le message d'erreur
+    // seulement une vraie action : clic sur un bouton, un lien ou un champ, ou saisie (pas un clic dans le vide)
+    function clearOnAction(ev) {
+      if (!e.textContent || e.classList.contains('is-wait') || e === ev.target) return;
+      if ($('home').hidden) return;
+      if (ev.type === 'click' && !(ev.target.closest && ev.target.closest('button, a, input, select, textarea, label, [role="button"]'))) return;
+      if (e.classList.contains('is-fading')) return;
+      var t = e.textContent;
+      e.classList.add('is-fading');                       // fondu (0,4 s), puis le texte est retiré
+      setTimeout(function () { if (e.textContent === t) e.textContent = ''; e.classList.remove('is-fading'); }, 450);
+    }
+    document.addEventListener('click', clearOnAction, true);
+    document.addEventListener('input', clearOnAction, true);
   })();
   /* astuces de l'accueil : la première est toujours celle du bouton « i » ; ensuite chaque astuce est tirée au hasard, en évitant les 4 dernières affichées */
   (function () {

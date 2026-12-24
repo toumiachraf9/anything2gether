@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
 <title>anything2gether</title>
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-02-02f68231.png">
@@ -32,9 +32,11 @@
 <meta name="twitter:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #12111a; --panel: rgba(18, 16, 32, .78); --line: rgba(255,255,255,.09); --fg: #efecf6; --muted: #aaa4be; --accent: #8ab4ff; --accent2: #b58cff; --f-display: 'Unbounded', system-ui, sans-serif; --f-body: 'Manrope', system-ui, sans-serif; }
+@font-face { font-family: "Unbounded"; src: url("assets/fonts/unbounded-latin.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: block; }
+
+  :root { --bg: #12111a; --panel: rgba(18, 16, 32, .78); --line: rgba(255,255,255,.09); --fg: #efecf6; --muted: #aaa4be; --accent: #8ab4ff; --accent2: #b58cff; --f-display: "Poppins", "Trebuchet MS", sans-serif; --f-body: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 76px; background: #2a1f63; }   /* fond derrière la page (élastique en bas sur mobile) : plus de blanc */
   body { margin: 0; font-family: var(--f-body); color: var(--fg); background: var(--bg-grad, linear-gradient(160deg, #05060f, #10204a, #3a2a7a)); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }   /* plus de background-attachment: fixed (mal géré sur mobile) */
@@ -260,7 +262,17 @@ picture { display: contents; }
   .mk-t i::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
   .mk-t.on i { background: var(--accent); }
   .mk-t.on i::after { inset-inline-start: 21px; }
+  /* logo et nom du site : gardent Unbounded (le reste du site passe en Poppins) */
+  .brand, .logo-t { font-family: "Unbounded", "Trebuchet MS", sans-serif !important; }
 </style>
+<style id="fonts-v2">
+  /* polices : Unbounded réservée au logo, aux grands titres et aux codes ; les titres de taille courante utilisent la police du texte (plus lisible) */
+  .card h2, .xtitle, .qhead b, .qpanel .qhead b, .thead b, .gbox #gtitle, .gbox .mname, .lconf-q, .leave-txt, .prof-h, .how h2, .gi-text, .ap-title h1 { font-family: var(--f-body); font-weight: 700; letter-spacing: 0; }
+  /* arabe : police arabe dédiée (Cairo) au lieu de la police du système, pour un rendu identique sur tous les appareils */
+  html[lang=ar] *, html[lang=ar] .brand span { font-family: "Cairo", system-ui, "Noto Sans Arabic", sans-serif !important; }
+  html[lang=ja] *, html[lang=zh] * { font-family: system-ui, "Noto Sans JP", "Noto Sans SC", sans-serif !important; }
+</style>
+<link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 
