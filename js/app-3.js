@@ -1360,7 +1360,7 @@
   $('q-link').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addLinkToQueue(); } });
   // ---------- jeux à plusieurs : l'hôte garde la partie et valide chaque coup ----------
   var GAME = null, GAME_SECRET = null, GAME_SEQ = 0;
-  var GAME_NAMES = { ttt: 'Morpion', rps: 'Pierre-feuille-ciseaux', wordle: 'Mot mystère', quiz: 'Quiz', series: 'Quiz Lost / The 100', color: 'Coloriage', memory: 'Memory' };
+  var GAME_NAMES = { ttt: 'Morpion', rps: 'Pierre-feuille-ciseaux', wordle: 'Mot mystère', quiz: 'Quiz', series: 'Quiz Lost / The 100', color: 'Coloriage', memory: 'Memory', wheel: 'Roue des mots' };
   var GAME_TWO = { ttt: 1, rps: 1, memory: 1 };
   var JOIN_NEXT = {};   // état après l'arrivée du 2e joueur
   var RPS_CH = ['Pierre', 'Feuille', 'Ciseaux'];
@@ -1406,6 +1406,7 @@
       var sub = pickColorSubject();
       g.subject = sub.id; g.regions = sub.parts.map(function () { return null; }); g.turn = 0;
     }
+    if (type === 'wheel') { g.words = []; g.spin = null; g.spinning = false; g.slots = 1; g.spins = 0; }
     if (type === 'memory') {
       var deck = MEM_SYMBOLS.concat(MEM_SYMBOLS);
       for (var di = deck.length - 1; di > 0; di--) { var dj = Math.floor(Math.random() * (di + 1)); var dt = deck[di]; deck[di] = deck[dj]; deck[dj] = dt; }
@@ -1429,6 +1430,16 @@
     gAutoNext(g.id, g.qi);
     Object.keys(g.answers).forEach(function (k) { if (g.answers[k] === ans) g.scores[k] = (g.scores[k] || 0) + 1; });
   }
+  // roue des mots : une case par personne présente ; les mots de ceux qui sont partis sont retirés
+  function wheelSync(g) {
+    if (!g || g.type !== 'wheel' || g.spinning) return false;
+    var here = [myCid].concat(openConns().map(function (c) { return c.cid || c.peer; }));
+    here = here.filter(function (x, i) { return here.indexOf(x) === i; });
+    var kept = g.words.filter(function (w) { return here.indexOf(w.tab) >= 0; });
+    if (kept.length === g.words.length && g.slots === here.length) return false;
+    g.words = kept; g.slots = here.length; g.spin = null;
+    return true;
+  }
   // seul l'hôte exécute ceci : il valide le coup puis diffuse l'état
   function gApply(act, cid, name) {
     if (!act || typeof act !== 'object') return;
@@ -1448,6 +1459,26 @@
     if (!GAME) return;
     var g = GAME, me = gPlayerIndex(g, cid);
     if (a === 'close') { GAME = null; GAME_SECRET = null; return; }
+    if (g.type === 'wheel') {
+      if (g.spinning) return;
+      var tab = String(act.tab || cid).slice(0, 40), boss = tab === myCid;
+      wheelSync(g);
+      if (a === 'word') {
+        var word = String(act.w || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+        if (!word) return;
+        var old = g.words.filter(function (w) { return w.tab === tab; })[0];
+        if (old) old.w = word; else if (g.words.length < g.slots) g.words.push({ tab: tab, me: tab, w: word, name: name });
+        g.spin = null;
+      }
+      if (a === 'reset' && boss) { g.words = []; g.spin = null; }
+      if (a === 'spin' && g.words.length >= 2 && (boss || g.words.length >= g.slots)) {
+        var win = gRand(g.words.length), gid = g.id;
+        g.spin = { id: ++g.spins, i: win, f: 0.2 + Math.random() * 0.6, w: g.words[win].w, name: g.words[win].name };
+        g.spinning = true;
+        setTimeout(function () { if (GAME && GAME.id === gid) { GAME.spinning = false; gBroadcast(); } }, 5200);
+      }
+      return;
+    }
     if (a === 'join') {
       if (act.gid && act.gid !== g.id) return;
       if (((GAME_TWO[g.type] && g.status === 'lobby') || (g.type === 'color' && g.status === 'play')) && me < 0) { g.players.push({ cid: cid, name: name }); g.status = JOIN_NEXT[g.type] || 'play'; g.msg = ''; }
@@ -1569,6 +1600,7 @@
   }
   // ce que les amis reçoivent : tant que la question n'est pas révélée, on n'envoie que QUI a répondu, jamais QUOI
   function gView() {
+    wheelSync(GAME);
     if (!GAME || GAME.type !== 'quiz' || GAME.revealed || !GAME.answers) return GAME;
     var v = Object.assign({}, GAME), hid = {};
     Object.keys(GAME.answers).forEach(function (k) { hid[k] = true; });
@@ -1577,6 +1609,7 @@
   function gBroadcast() { gSyncTimer(); broadcast({ t: 'gstate', g: gView() }); renderGame(); }
   // une action vient de cette personne : l'hôte l'applique directement, les autres l'envoient à l'hôte
   function gAction(act) {
+    if (act && (act.a === 'word' || act.a === 'spin' || act.a === 'reset')) act.tab = myCid;
     if (isHost) { gApply(act, gameId, myName); gBroadcast(); }
     else if (!openConns().length) showToast('Jeux', GT(curLang, 'no_conn'));
     else broadcast({ t: 'gact', act: act, cid: gameId, name: myName });
@@ -1593,7 +1626,7 @@
   var seenInvite = null, lastGameJson = '';
   function renderGame() {
     var box = $('gbox');
-    if (box && !box.hidden && window.GameUI) GameUI.show(GAME, gameId, isHost, gAction, curLang);
+    if (box && !box.hidden && window.GameUI) GameUI.show(GAME, gameId, isHost, gAction, curLang, myCid);
     updateInvite();
   }
   function updateInvite() {
@@ -1636,6 +1669,7 @@
     b.classList.add('closing'); clearTimeout(gboxT);
     gboxT = setTimeout(function () { b.hidden = true; b.classList.remove('closing'); }, 260);
   }
+  window.wheelRefresh = function () { renderGame(); };
   function openGames() { clearTimeout(gboxT); $('gbox').classList.remove('closing'); $('gbox').hidden = false; renderGame(); gmPlay(); ensureQuizBanks().catch(function () {}); }   // banques du quiz chargées d'avance
   // Fermer : arrête la partie (joueurs et hôte) puis revient à la liste des jeux
   // Jeux (bouton) : cache seulement la fenêtre, sans arrêter la partie
@@ -2218,6 +2252,7 @@
     if (!isHost || !peer || !openConns().length) return;
     updateStatus();
     broadcast({ t: 'count', n: roomCount, names: memberNames() });
+    if (GAME && wheelSync(GAME)) renderGame();   // arrivée ou départ : la roue change de nombre de cases
       if (isHost && GAME) broadcast({ t: 'gstate', g: gView() });   // la salle renvoie l'état : aucun ami ne reste bloqué
   }, 3000);
   // écran de transfert (même carte pour l'envoi et la réception) : titre, nom du fichier, taille reçue/totale, pourcentage
@@ -2711,7 +2746,7 @@
     function fit() {
       raf = 0;
       var ch = document.getElementById('chooser');
-      if (window.innerWidth > 700 || !ch || ch.hidden) return;
+      if (window.innerWidth > 700 || !ch || ch.hidden || home.classList.contains('kb-on')) return;
       home.classList.remove('tip-tight');
       var w = measure();
       if (w < 170) { home.classList.add('tip-tight'); w = Math.max(w, measure()); }   // écran court : on resserre l'en-tête pour garder l'animation
@@ -3969,7 +4004,7 @@
       $('home-error').textContent = tr('err_name');
       var nf = document.querySelector('.namefield');
       if (nf) { nf.classList.remove('shake'); void nf.offsetWidth; nf.classList.add('shake'); }
-      $('name').focus();
+      errFocus('name');
       return null;
     }
     try { localStorage.setItem('cad-name', n); } catch (e) {}
@@ -3998,11 +4033,22 @@
     backBtns().forEach(function (b) { b.hidden = true; });
     $('home-error').textContent = '';
   }
+  // invitation : le champ du nom prend la place du titre dans le volet ; il revient ensuite à sa place d'origine
+  var nameSpot = null;
+  function nameInCard(on) {
+    var nf = document.querySelector('.namefield'), t = $('join-title');
+    if (!nf || !t) return;
+    if (on && !nameSpot) { nameSpot = document.createComment('namefield'); nf.parentNode.insertBefore(nameSpot, nf); t.parentNode.insertBefore(nf, t); }
+    else if (!on && nameSpot) { nameSpot.parentNode.insertBefore(nf, nameSpot); nameSpot.remove(); nameSpot = null; }
+    t.style.display = on ? 'none' : '';
+  }
   function enterInviteMode(id, code) {
+    nameInCard(true);
     inviteMode = true;
     $('room-id').value = fmtId(id);
     $('code').value = code;
     showCards('join');
+    setNameHidden(false);   // invitation : le champ du nom reste visible, même si un nom est déjà enregistré
     backBtns().forEach(function (b) { b.hidden = true; });
     $('field-id').hidden = true;
     $('field-code').hidden = true;
@@ -4015,6 +4061,7 @@
   }
   function exitInviteMode() {
     inviteMode = false;
+    nameInCard(false);
     showCards('create');
     $('field-code').hidden = false;
     $('field-id').hidden = false;
@@ -4109,6 +4156,13 @@
     else if (cur.length !== 6) $('fixed-val').value = genCode();
     $('fixed-info').hidden = false;
   }
+  // corrige la valeur (majuscules, caractères interdits) sans envoyer le curseur à la fin
+  function setKeepCaret(inp, c) {
+    if (c === inp.value) return;
+    var at = inp.selectionStart, pos = at == null ? c.length : cleanCode(inp.value.slice(0, at)).length;
+    inp.value = c;
+    try { inp.setSelectionRange(pos, pos); } catch (e) {}
+  }
   function cleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
   /* ---------- ID de salle (style TeamViewer) : 9 chiffres, attribué à cet appareil et gardé ---------- */
   var devTries = 0;
@@ -4150,8 +4204,9 @@
           var r = $('room-id'); if (!r) return clearInterval(iv);
           if (r.offsetParent || Date.now() - t0 > 2500) {
             clearInterval(iv); r.value = fmtId(room.id);
-            if (room.code) { $('code').value = String(room.code).toUpperCase(); $('name').focus(); }   // code déjà enregistré : il est rempli
-            else $('code').focus();
+            var fineP = window.matchMedia('(pointer: fine)').matches;   // mobile : pas de focus auto (le clavier ne s'ouvre pas tout seul)
+            if (room.code) { $('code').value = String(room.code).toUpperCase(); if (fineP) $('name').focus(); }   // code déjà enregistré : il est rempli
+            else if (fineP) $('code').focus();
           }
         }, 60);
       });
@@ -4223,7 +4278,7 @@
     var fixed = $('fixed-code').checked;
     var typed = cleanCode($('fixed-val').value);
     $('fixed-val').value = typed;                  // le code affiché dans la case est celui de la salle : 6 caractères
-    if (typed.length !== 6) { $('home-error').textContent = tr('m_code_len'); $('fixed-val').focus(); return; }
+    if (typed.length !== 6) { $('home-error').textContent = tr('m_code_len'); errFocus('fixed-val'); return; }
     isHost = true; roomMode = savedMode(); roomFixed = fixed; devTries = 0;
     roomCode = typed;
     if (fixed) saveCode(roomCode);
@@ -4542,9 +4597,9 @@
     if (busyNow) return;
     var n = readName(); if (!n) return;
     var id = cleanId($('room-id').value);
-    if (id.length !== 9) { $('home-error').textContent = tr('m_enter_id'); $('room-id').focus(); return; }
+    if (id.length !== 9) { $('home-error').textContent = tr('m_enter_id'); errFocus('room-id'); return; }
     var code = cleanCode($('code').value);
-    if (code.length !== 6) { $('home-error').textContent = tr('m_enter_code'); $('code').focus(); return; }
+    if (code.length !== 6) { $('home-error').textContent = tr('m_enter_code'); errFocus('code'); return; }
     lastAttempt = { mode: 'create', name: n, id: id, code: code };
     setNameHidden(true);
     $('room-id').value = fmtId(id); $('code').value = code;
@@ -4628,7 +4683,7 @@
   syncFixedUi();
   $('fixed-code').addEventListener('change', syncFixedUi);
   $('fixed-val').addEventListener('input', function (e) {
-    var c = cleanCode(e.target.value); if (c !== e.target.value) e.target.value = c;
+    var c = cleanCode(e.target.value); setKeepCaret(e.target, c);
     if (c.length === 6 && $('fixed-code').checked) saveCode(c);
   });
   $('fixed-val').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-create').click(); });
@@ -4642,7 +4697,7 @@
     card.classList.remove('stepin'); void card.offsetWidth; card.classList.add('stepin');
     setTimeout(function () { card.classList.remove('stepin'); }, 400);
     updateRecaps();
-    if (focus) { var t = card.id === 'card-join' ? (n === 2 ? $('code') : $('room-id')) : (n === 2 ? $('fixed-val') : null); if (t) try { t.focus(); } catch (e) {} }
+    if (focus && window.matchMedia('(pointer: fine)').matches) { var t = card.id === 'card-join' ? (n === 2 ? $('code') : $('room-id')) : (n === 2 ? $('fixed-val') : null); if (t) try { t.focus(); } catch (e) {} }
   }
   function updateRecaps() {
     var a = $('join-recap-id'), b = $('create-recap-id');
@@ -4670,9 +4725,11 @@
       }).catch(function () { finish(null); });
     });
   }
+  // sur téléphone, un message d'erreur ne doit pas ouvrir le clavier
+  function errFocus(id) { if (!window.matchMedia('(pointer: coarse)').matches) $(id).focus(); }
   var joinChecking = false;
   function joinNext() {
-    if (cleanId($('room-id').value).length !== 9) { $('home-error').textContent = tr('m_enter_id'); $('room-id').focus(); return; }
+    if (cleanId($('room-id').value).length !== 9) { $('home-error').textContent = tr('m_enter_id'); errFocus('room-id'); return; }
     var btn = $('join-next');
     if (joinChecking || btn.disabled || btn.classList.contains('is-busy')) return;
     var id = cleanId($('room-id').value);
@@ -4682,13 +4739,13 @@
     btn.textContent = tr('btn_loading', 'Chargement…');
     btn.classList.add('is-busy', 'lbl'); btn.disabled = true;
     // le spinner reste au moins 0,3 s, et tant que l'ID n'est pas vérifié
-    Promise.all([checkRoomExists(id), new Promise(function (r) { setTimeout(r, 400); })]).then(function (res) {
+    Promise.all([checkRoomExists(id), new Promise(function (r) { setTimeout(r, 500); })]).then(function (res) {
       joinChecking = false;
       btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false;
       var ok = res[0];
       if (ok === true) { setStep($('card-join'), 2, true); return; }
       $('home-error').textContent = ok === false ? tr('m_no_room') : tr('m_server_slow');
-      $('room-id').focus();
+      errFocus('room-id');
     });
   }
   function loadThen(btn, fn) {                              // spinner identique à l'accueil (.btn.is-busy) avec libellé traduit, puis l'étape suivante
@@ -4696,7 +4753,7 @@
     var orig = btn.textContent;
     btn.textContent = tr('btn_loading', 'Chargement…');
     btn.classList.add('is-busy', 'lbl'); btn.disabled = true;
-    setTimeout(function () { btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false; fn(); }, 400);
+    setTimeout(function () { btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false; fn(); }, 500);
   }
   $('join-next').addEventListener('click', joinNext);
   $('create-next').addEventListener('click', function () { loadThen($('create-next'), function () { setStep($('card-create'), 2, true); }); });
@@ -4711,8 +4768,7 @@
       if (b && card.dataset.step === '2') {
         e.stopPropagation(); e.preventDefault();
         if (b.disabled) return;
-        b.classList.add('busy'); b.disabled = true;              // même chargement sur la flèche que pour le retour au choix
-        setTimeout(function () { b.classList.remove('busy'); b.disabled = false; $('home-error').textContent = ''; setStep(card, 1, true); }, 500);
+        $('home-error').textContent = ''; setStep(card, 1, true);   // immédiat : le fondu est fait par panel-anim.js
       }
     }, true);
     new MutationObserver(function () {                      // à l'ouverture d'un volet : étape 1, sauf si l'ID est déjà connu (dernier ID, lien de profil, invitation)
@@ -4744,10 +4800,16 @@
       for (var i = 0; i < 6; i++) cells.appendChild(document.createElement('i'));
       wrap.appendChild(cells);
       var p = { inp: inp, cells: cells, key: '' }; pairs.push(p);
-      function end() { setTimeout(function () { try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} paint(p); }, 0); }
+      function pick(i) { var n = inp.value.length; i = Math.max(0, Math.min(i, n >= 6 ? 5 : n)); try { inp.setSelectionRange(i, i < n ? i + 1 : i); } catch (e) {} paint(p); }
+      function end() { setTimeout(function () { pick(inp.value.length); }, 0); }
       ['input', 'focus', 'blur', 'keyup'].forEach(function (ev) { inp.addEventListener(ev, function () { paint(p); }); });
-      inp.addEventListener('focus', end); inp.addEventListener('click', end);
-      inp.addEventListener('input', function () { var c = cleanCode(inp.value); if (c !== inp.value) inp.value = c; });
+      inp.addEventListener('focus', end);
+      // toutes les cases remplies : on touche une case et on la remplace, sans effacer d'abord
+      inp.addEventListener('click', function (e) { var r = wrap.getBoundingClientRect(), i = Math.floor((e.clientX - r.left) / r.width * 6); setTimeout(function () { pick(i); }, 0); });
+      inp.addEventListener('input', function () { setKeepCaret(inp, cleanCode(inp.value)); });
+      inp.addEventListener('input', function () { if (inp.value.length >= 6) { pick(inp.selectionStart); } });
+      // après un effacement, le curseur revient à la fin : on peut tout effacer d'affilée
+      inp.addEventListener('input', function (e) { if (/^delete/.test(e.inputType || '')) { var n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (x) {} paint(p); } });
       inp.addEventListener('paste', function (e) {
         var cd = e.clipboardData || window.clipboardData; if (!cd) return;
         e.preventDefault(); pasteInto(inp, cd.getData('text') || '', id === 'code' ? $('room-id') : null);
@@ -4765,6 +4827,29 @@
       updateRecaps();
     }
     setInterval(tick, 200); tick();
+    /* copier le code d'accès */
+    var fc = $('fixed-copy');
+    if (fc) fc.addEventListener('click', function () {
+      var t = cleanCode($('fixed-val').value); if (!t) return;
+      function ok() { fc.classList.add('ok'); setTimeout(function () { fc.classList.remove('ok'); }, 1300); }
+      function fb() {
+        var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+        document.body.appendChild(ta); ta.select(); try { if (document.execCommand('copy')) ok(); } catch (e) {} ta.remove();
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+    });
+    /* coller le code d'accès (remplace l'ancien) */
+    var cpb = $('code-paste');
+    if (cpb) {
+      if (!(navigator.clipboard && navigator.clipboard.readText)) cpb.hidden = true;
+      else cpb.addEventListener('click', function () {
+        navigator.clipboard.readText().then(function (s) {
+          if (!cleanCode(s)) return;
+          pasteInto($('code'), s, $('room-id'));
+          $('room-id').dispatchEvent(new Event('input', { bubbles: true })); $('code').dispatchEvent(new Event('input', { bubbles: true }));
+        }, function () { $('code').focus(); });
+      });
+    }
     /* copier l'ID de la salle */
     var cp = $('copy-id');
     if (cp) cp.addEventListener('click', function () {
@@ -6409,6 +6494,13 @@
   if (DISK_OK) cleanDisk();
   var hm = /^(\d{9})-([A-Z0-9]{6})$/.exec(h), sess = readSession();
   try { var notice = sessionStorage.getItem('a2g-notice'); if (notice) { sessionStorage.removeItem('a2g-notice'); $('home-error').textContent = notice; } } catch (e) {}
+  // lien d'invitation collé dans un onglet où le site est déjà ouvert : seul le « #... » change, la page ne se recharge pas
+  window.addEventListener('hashchange', function () {
+    var m = /^#(\d{9})-([A-Z0-9]{6})$/.exec((location.hash || '').toUpperCase());
+    if (!m || document.body.classList.contains('in-room')) return;
+    if ($('intro-box') && !$('intro-box').hidden) $('how-back').click();
+    enterInviteMode(m[1], m[2]);
+  });
   if (hm) enterInviteMode(hm[1], hm[2]);
   else if (sess) restoreSession(sess);
   else {

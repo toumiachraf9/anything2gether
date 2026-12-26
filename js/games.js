@@ -12,6 +12,7 @@ var HS = '#f5a07f', HL = '#d9826a', HY = '#e8a722';
 var NEEDS_LANG = { quiz: 1, series: 1 };
 // icône de chaque jeu (menu des jeux)
 var GAME_ICON = {
+  wheel: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="27" r="17"/><path d="M24 10v34M9.5 18.5l29 17M38.5 18.5l-29 17" stroke-width="2"/><path d="M20 3h8l-4 8z" fill="currentColor"/></svg>',
   ttt: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6v36M30 6v36M6 18h36M6 30h36"/><path d="M8 8l8 8M16 8l-8 8" stroke-width="2.5"/><circle cx="36" cy="36" r="4" stroke-width="2.5"/></svg>',
   rps: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="18" width="14" height="16" rx="6"/><path d="M21 22h8a4 4 0 0 1 0 8h-8"/><path d="M29 14l5-6M34 14l-2-7M37 14l3-6" stroke-width="2.5"/></svg>',
   series: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="36" height="24" rx="4"/><path d="M18 40h12M24 34v6M15 6l9 4 9-4"/></svg>',
@@ -19,7 +20,7 @@ var GAME_ICON = {
   quiz: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="18"/><path d="M18 19a6 6 0 1 1 8 5.5c-1.5.7-2 2-2 3.5v1"/><circle cx="24" cy="34" r="1.6" fill="currentColor"/></svg>',
   memory: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="20" height="26" rx="4"/><rect x="22" y="8" width="20" height="26" rx="4" transform="rotate(8 32 21)"/><path d="M28 16c0-2 2-3 3-3s3 1 3 3c0 2-3 3-3 5M31 26v.5"/></svg>'
 };
-var GAME_KEYS = ['ttt', 'rps', 'series', 'color', 'quiz', 'memory'];
+var GAME_KEYS = ['wheel', 'ttt', 'rps', 'series', 'color', 'quiz', 'memory'];
 
 function gEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function T(key, vars) { return GT(STATE.ui, key, vars); }
@@ -456,13 +457,14 @@ function renderGame() {
   }
   var g = STATE.g, mine = gPlayerIndex(g, STATE.me);
   title.textContent = T('name_' + g.type);
-  if (!(g.type === 'quiz' && g.status === 'play')) body.appendChild(gEl('p', 'gmsg', gStatus(g, mine)));   // le quiz affiche déjà « Question i / n » dans sa carte
+  if (g.type !== 'wheel' && !(g.type === 'quiz' && g.status === 'play')) body.appendChild(gEl('p', 'gmsg', gStatus(g, mine)));   // le quiz affiche déjà « Question i / n » dans sa carte
   if (g.type === 'ttt') drawTtt(body, g, mine);
   if (g.type === 'rps') drawRps(body, g, mine);
   if (g.type === 'wordle') drawWordle(body, g);
   if (g.type === 'quiz') drawQuiz(body, g, mine);
   if (g.type === 'color') drawColor(body, g, mine);
   if (g.type === 'memory') drawMemory(body, g, mine);
+  if (g.type === 'wheel' && window.drawWheel) window.drawWheel(body, g, STATE.wheelMe, STATE.host, STATE.ui, act);
   if (g.msg) body.appendChild(gEl('p', 'gmsg', g.msg));
   var row = gEl('div', 'grow');
   if (((GAME_TWO[g.type] && g.status === 'lobby') || (g.type === 'color' && g.status === 'play')) && mine < 0) row.appendChild(gBtn(g.type === 'color' ? T('color_join') : T('join'), function () { act({ a: 'join' }); }));
@@ -472,7 +474,8 @@ function renderGame() {
 
 // appelé par la salle : affiche la partie en cours et envoie les actions à la salle
 window.GameUI = {
-  show: function (game, me, host, actFn, ui) {
+  show: function (game, me, host, actFn, ui, tab) {
+    STATE.wheelMe = tab;
     STATE.g = game || null; STATE.me = me; STATE.host = !!host; GAME_ACT = actFn;
     if (game) QUIZ_WAIT = 0;                                         // la partie est arrivée : fin de l'attente
     if (ui && GAME_LANGS_LIST().indexOf(ui) >= 0) STATE.ui = ui;

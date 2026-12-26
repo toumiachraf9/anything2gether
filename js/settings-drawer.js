@@ -8,7 +8,7 @@
   /* ---------- textes ---------- */
   var L = {
     fr: {
-      menu: 'Menu et réglages', title: 'Réglages', close: 'Fermer',
+      menu: 'Menu et réglages', title: 'Réglages', close: 'Fermer', help: 'Comment ça marche',
       s_look: 'Apparence', theme: '🎨 Thème et fond d\u2019écran', lang: 'Langue', chatsize: 'Taille du texte du chat',
       s_room: 'Réglages de la salle', host_only: 'Réservé à l\u2019hôte',
       c_content: 'Seul l\u2019hôte choisit le contenu', c_content_h: 'Vidéo, YouTube, livre : les autres peuvent proposer un lien YouTube.',
@@ -25,7 +25,7 @@
       resume_q: 'Reprendre à', resume_yes: 'Reprendre', resume_no: 'Non', react: 'Réagir'
     },
     en: {
-      menu: 'Menu and settings', title: 'Settings', close: 'Close',
+      menu: 'Menu and settings', title: 'Settings', close: 'Close', help: 'How it works',
       s_look: 'Appearance', theme: '🎨 Theme and wallpaper', lang: 'Language', chatsize: 'Chat text size',
       s_room: 'Room settings', host_only: 'Host only',
       c_content: 'Only the host picks the content', c_content_h: 'Video, YouTube, book: others can suggest a YouTube link.',
@@ -42,7 +42,7 @@
       resume_q: 'Resume at', resume_yes: 'Resume', resume_no: 'No', react: 'React'
     },
     ar: {
-      menu: 'القائمة والإعدادات', title: 'الإعدادات', close: 'إغلاق',
+      menu: 'القائمة والإعدادات', title: 'الإعدادات', close: 'إغلاق', help: 'كيف يعمل',
       s_look: 'المظهر', theme: '🎨 السمة والخلفية', lang: 'اللغة', chatsize: 'حجم نص الدردشة',
       s_room: 'إعدادات الغرفة', host_only: 'للمضيف فقط',
       c_content: 'المضيف وحده يختار المحتوى', c_content_h: 'فيديو، يوتيوب، كتاب: يمكن للآخرين اقتراح رابط يوتيوب.',
@@ -72,14 +72,19 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>';
 
-  var drawer, scrim, bodyBox, titleEl, closeBtn, openFlag = false, pollT = null, deferredInstall = null;
+  var drawer, scrim, bodyBox, titleEl, closeBtn, helpBtn, openFlag = false, pollT = null, deferredInstall = null;
 
   /* ---------- construction ---------- */
   function build() {
     scrim = el('div'); scrim.id = 'a2g-scrim';
     drawer = el('aside'); drawer.id = 'a2g-drawer'; drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-modal', 'true');
     var head = el('div', 'a2g-dh'); titleEl = el('b'); closeBtn = el('button', 'a2g-x'); closeBtn.type = 'button'; closeBtn.textContent = '\u2715';
-    head.appendChild(titleEl); head.appendChild(closeBtn);
+    helpBtn = el('button', 'a2g-x a2g-help'); helpBtn.type = 'button'; helpBtn.textContent = 'i';
+    helpBtn.addEventListener('click', function () {   // ouvre la vidéo « Comment ça marche »
+      close();
+      setTimeout(function () { var box = $('intro-box'), b = $('how-btn'); if (b && box && box.hidden) b.click(); }, 280);
+    });
+    head.appendChild(titleEl); head.appendChild(helpBtn); head.appendChild(closeBtn);
     bodyBox = el('div', 'a2g-db');
     drawer.appendChild(head); drawer.appendChild(bodyBox);
     document.body.appendChild(scrim); document.body.appendChild(drawer);
@@ -140,7 +145,7 @@
   function render() {
     var r = R(); if (!r) return;
     var host = r.isHost(), inRoom = r.inRoom(), cfg = r.getCfg();
-    titleEl.textContent = T('title'); closeBtn.setAttribute('aria-label', T('close')); drawer.setAttribute('aria-label', T('title'));
+    titleEl.textContent = T('title'); closeBtn.setAttribute('aria-label', T('close')); helpBtn.hidden = !!inRoom; helpBtn.title = T('help'); helpBtn.setAttribute('aria-label', T('help')); drawer.setAttribute('aria-label', T('title'));
     drawer.dir = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
     var keepScroll = bodyBox.scrollTop; bodyBox.textContent = '';
 

@@ -355,7 +355,7 @@ var GUESS_CHARS = ['Jack','Kate','Sawyer','Locke','Hurley','Sayid','Ben','Juliet
 var MEM_SYMBOLS = ['🌊','✈️','🔥','🧭','🐻','📻','🌳','🗝️'];
 var GT_GAMES = {
   fr: { name_guess: 'Devine le personnage', desc_guess: 'Pose des questions oui / non', name_hang: 'Pendu', desc_hang: 'Trouve le mot lettre par lettre',
-        name_draw: 'Dessin et devinette', desc_draw: 'Dessine, les autres devinent', name_memory: 'Memory', desc_memory: 'Retrouve les paires',
+        name_draw: 'Dessin et devinette', desc_draw: 'Dessine, les autres devinent', name_memory: 'Memory', desc_memory: 'Retrouve les paires', name_wheel: 'Roue des mots', desc_wheel: 'Un mot chacun, la roue choisit',
         g_pick: 'Choisis le personnage secret', g_wait_pick: '{n} choisit le personnage secret…', g_ask_ph: 'Pose une question oui / non', g_ask: 'Demander',
         g_yes: 'Oui', g_no: 'Non', g_maybe: 'Parfois', g_guess_ph: 'Ton hypothèse', g_guess: 'Deviner', g_qleft: '{n} questions restantes',
         g_win_guess: '{n} a trouvé !', g_win_thinker: "{n} gagne : personne n'a trouvé", g_guessed: 'Trouvé',
@@ -365,7 +365,7 @@ var GT_GAMES = {
         g_clear: 'Effacer', g_round_over: '{n} a trouvé ! Le mot était : {w}', g_next_round: 'Manche suivante',
         g_mem_turn: 'Au tour de {n}', g_mem_done: 'Partie terminée !', g_scores: 'Scores : ' },
   en: { name_guess: 'Guess the character', desc_guess: 'Ask yes / no questions', name_hang: 'Hangman', desc_hang: 'Find the word letter by letter',
-        name_draw: 'Draw and guess', desc_draw: 'Draw, the others guess', name_memory: 'Memory', desc_memory: 'Find the pairs',
+        name_draw: 'Draw and guess', desc_draw: 'Draw, the others guess', name_memory: 'Memory', desc_memory: 'Find the pairs', name_wheel: 'Word wheel', desc_wheel: 'One word each, the wheel picks',
         g_pick: 'Pick the secret character', g_wait_pick: '{n} is picking the secret character…', g_ask_ph: 'Ask a yes / no question', g_ask: 'Ask',
         g_yes: 'Yes', g_no: 'No', g_maybe: 'Sometimes', g_guess_ph: 'Your guess', g_guess: 'Guess', g_qleft: '{n} questions left',
         g_win_guess: '{n} found it!', g_win_thinker: '{n} wins: nobody found it', g_guessed: 'Found',
@@ -375,7 +375,7 @@ var GT_GAMES = {
         g_clear: 'Clear', g_round_over: '{n} found it! The word was: {w}', g_next_round: 'Next round',
         g_mem_turn: "{n}'s turn", g_mem_done: 'Game finished!', g_scores: 'Scores: ' },
   ar: { name_guess: 'خمّن الشخصية', desc_guess: 'اطرح أسئلة نعم / لا', name_hang: 'المشنقة', desc_hang: 'اكشف الكلمة حرفاً حرفاً',
-        name_draw: 'ارسم وخمّن', desc_draw: 'ارسم والآخرون يخمّنون', name_memory: 'الذاكرة', desc_memory: 'اعثر على الأزواج',
+        name_draw: 'ارسم وخمّن', desc_draw: 'ارسم والآخرون يخمّنون', name_memory: 'الذاكرة', desc_memory: 'اعثر على الأزواج', name_wheel: 'عجلة الكلمات', desc_wheel: 'كلمة لكل شخص والعجلة تختار',
         g_pick: 'اختر الشخصية السرية', g_wait_pick: '{n} يختار الشخصية السرية…', g_ask_ph: 'اطرح سؤال نعم / لا', g_ask: 'اسأل',
         g_yes: 'نعم', g_no: 'لا', g_maybe: 'أحياناً', g_guess_ph: 'تخمينك', g_guess: 'خمّن', g_qleft: 'متبقي {n} سؤالاً',
         g_win_guess: 'وجدها {n}!', g_win_thinker: 'يفوز {n}: لم يجدها أحد', g_guessed: 'وجدها',
