@@ -4,7 +4,7 @@
   // langue choisie dans l'appli (mémorisée sur l'appareil), français par défaut
   var LANG = 'fr'; try { LANG = localStorage.getItem('a2g-lang') || 'fr'; } catch (e) {}
   var T = {
-    fr: { incomplete: 'Connexion incomplète. Reviens à l\u2019appli et réessaie.', refused: 'Spotify a refusé la connexion', failed: 'La connexion à Spotify a échoué. Détail : ', connected: 'Connecté à Spotify', close: 'Tu peux fermer cette fenêtre et revenir à l\u2019appli.', back: 'Revenir à l\u2019appli', wait: 'Connexion à Spotify en cours…' },
+    fr: { incomplete: 'Connexion incomplète. Revenez à l’appli et réessayez.', refused: 'Spotify a refusé la connexion', failed: 'La connexion à Spotify a échoué. Détail : ', connected: 'Connecté à Spotify', close: 'Vous pouvez fermer cette fenêtre et revenir à l’appli.', back: 'Revenir à l\u2019appli', wait: 'Connexion à Spotify en cours…' },
     en: { incomplete: 'Incomplete login. Go back to the app and try again.', refused: 'Spotify refused the login', failed: 'Spotify login failed. Detail: ', connected: 'Connected to Spotify', close: 'You can close this window and go back to the app.', back: 'Back to the app', wait: 'Connecting to Spotify…' },
     ar: { incomplete: 'تسجيل الدخول غير مكتمل. ارجع إلى التطبيق وحاول مرة أخرى.', refused: 'رفض Spotify تسجيل الدخول', failed: 'فشل تسجيل الدخول إلى Spotify. التفاصيل: ', connected: 'متصل بـ Spotify', close: 'يمكنك إغلاق هذه النافذة والعودة إلى التطبيق.', back: 'العودة إلى التطبيق', wait: 'جارٍ الاتصال بـ Spotify…' }
   };

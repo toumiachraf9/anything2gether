@@ -5,7 +5,7 @@ Un script modifié reçoit ainsi une nouvelle adresse : les navigateurs et le ca
 import hashlib, re, pathlib
 root = pathlib.Path(__file__).parent
 pat = re.compile(r'((?:js/)?[\w.-]+\.js)\?v=[\w.-]+')
-for page in ['app.html', 'index.html', 'profile.html'] + [str(p.relative_to(root)) for p in (root / 'js').glob('*.js')]:
+for page in ['app.html', 'login.html', 'index.html', 'profile.html'] + [str(p.relative_to(root)) for p in (root / 'js').glob('*.js')]:
     f = root / page
     if not f.exists(): continue
     s = f.read_text(encoding='utf-8')

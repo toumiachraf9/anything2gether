@@ -124,7 +124,7 @@
       commit();
       if (stored) window.dispatchEvent(new Event("a2g-wallpaper-changed"));
       say(stored ? "Fond d'écran enregistré sur cet appareil." : "Image trop lourde pour être enregistrée : elle ne sera gardée que jusqu'à la fermeture de la page.");
-    }, function () { say("Image illisible. Essaie un fichier JPG ou PNG."); });
+    }, function () { say("Image illisible. Essayez un fichier JPG ou PNG."); });
   }
 
   /* ---------- ambiance animée : 3 images qui se fondent l'une dans l'autre (chargées seulement si l'option est activée) ---------- */

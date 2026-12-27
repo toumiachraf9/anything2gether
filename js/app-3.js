@@ -496,7 +496,7 @@
     var fc = prepareSend(localFile);
     if (!fc.file) { fc.p.then(function () { sendWholeFile(pid, tries, from); }); return; }
     var f = fc.file, id = xferId;
-    var who = (conns.find(function (x) { return x.peer === pid; }) || {}).peerName || 'ton ami';
+    var who = (conns.find(function (x) { return x.peer === pid; }) || {}).peerName || 'votre ami';
     if (sendConn[pid]) { sendConn[pid].dead = true; try { sendConn[pid].close(); } catch (e) {} }
     var c = peer.connect(pid, { label: 'file', serialization: 'raw', reliable: true });
     sendConn[pid] = c; c.actAt = Date.now(); c.xid = id;
@@ -651,7 +651,7 @@
       if (ok && isFinite(dur) && dur > 1) {
         me.fullDur = dur; me.snapBytes = snap; me.active = true; me.lastSwap = Date.now(); me.lastPlaying = false;
         startVideo(url, me.name + ' · réception en cours');
-        showToast('Vidéo', 'prête : tu peux lancer la lecture pendant la réception.');
+        showToast('Vidéo', 'prête : vous pouvez lancer la lecture pendant la réception.');
       } else {
         try { URL.revokeObjectURL(url); } catch (e) {}
         if (me.nextProbe >= me.size * 0.5 || snap >= me.size) {
@@ -825,7 +825,7 @@
     rg = { sid: sid, key: m.key, size: m.size, mime: mimeFor(m.name, m.mime), st: st, slots: [], rr: 0,
            cache: new Map(), rid: 0, full: null, dfile: null, dfileCk: -1 };
     startVideo('a2g-stream/' + sid + '.mp4', m.name + ' · réception en cours');
-    showToast('Vidéo', 'prête : tu peux lancer la lecture pendant la réception.');
+    showToast('Vidéo', 'prête : vous pouvez lancer la lecture pendant la réception.');
   }
   function rgStop() {
     var me = rg; rg = null;
@@ -2450,7 +2450,7 @@
       case 'propose': if (isHost) onPropose(d, c); break;
       case 'folio': if (window.a2gFolio && d.m) window.a2gFolio.receive(d.m, c); break;
       case 'denied':                                 // l'hôte a refusé le code d'accès
-        noReconnect = true; backHome(d.why === 'locked' ? "La salle est verrouillée par l'hôte." : d.why === 'refused' ? "L'hôte n'a pas accepté ton entrée." : d.why === 'kicked' ? "L'hôte t'a retiré de la salle." : "Code d'accès incorrect pour cette salle. Vérifie l'ID et le code."); return;
+        noReconnect = true; backHome(d.why === 'locked' ? "La salle est verrouillée par l'hôte." : d.why === 'refused' ? "L'hôte n'a pas accepté votre entrée." : d.why === 'kicked' ? "L'hôte vous a retiré de la salle." : "Code d'accès incorrect pour cette salle. Vérifiez l'ID et le code."); return;
       case 'store': c.storeMode = d.mode === 'disk' ? 'disk' : 'ram'; renderStore(); break;
       case 'hello':                                  // arrivée silencieuse : rien dans le chat
         if (isHost) c.pname = String(d.name || '').slice(0, 20);
@@ -2857,7 +2857,7 @@
   (function () {
     var el = $('home-error'); if (!el || !window.MutationObserver) return;
     new MutationObserver(function () {
-      el.classList.toggle('is-wait', el.textContent.indexOf(tr('m_id_wait', 'Connexion de ton ID…')) === 0);
+      el.classList.toggle('is-wait', el.textContent.indexOf(tr('m_id_wait', 'Connexion de votre ID…')) === 0);
     }).observe(el, { childList: true, characterData: true, subtree: true });
   })();
   var evictions = 0;
@@ -2879,7 +2879,7 @@
         if (peer !== mine || mine.open || mine.destroyed || !firstOpen) return;
         if (++evictions > 3) return;
         try { mine.destroy(); } catch (e) {}
-        $('home-error').textContent = tr('m_id_wait', 'Connexion de ton ID…') + ' ' + fmtId(roomId);
+        $('home-error').textContent = tr('m_id_wait', 'Connexion de votre ID…') + ' ' + fmtId(roomId);
         setTimeout(function () { if (peer === mine && isHost) startPeerNow(id, onOpen); }, 800);
       }, 4000);
     }
@@ -2904,7 +2904,7 @@
         // cet ID est déjà utilisé : ancienne session pas encore libérée, ou autre appareil. On réessaie, puis on en tire un autre.
         try { peer.destroy(); } catch (x) {}
         if (++devTries > 4) { setNewDev(); roomId = myDev; devTries = 1; }
-        $('home-error').textContent = tr('m_id_wait', 'Connexion de ton ID…') + ' ' + fmtId(roomId);
+        $('home-error').textContent = tr('m_id_wait', 'Connexion de votre ID…') + ' ' + fmtId(roomId);
         setTimeout(function () { if (isHost && !$('home').hidden) openHost(); }, 2500);
       }
       else {
@@ -2988,9 +2988,9 @@
     if (e.code === 4) {
       addMsg('', "Ce fichier ne peut pas être lu par ce navigateur : format ou codec non pris en charge (souvent H.265/HEVC, ou MKV avec un codec rare). Convertis-le en MP4 (H.264 + AAC), ou essaie avec un autre navigateur.", 'sys');
     } else if (localFile && e.code === 2) {
-      addMsg('', "Le navigateur n'arrive plus à lire ton fichier (erreur « " + (e.message || 'lecture') + " »). Re-sélectionne la vidéo depuis la mémoire du téléphone (dossier Téléchargements ou Films, pas depuis Drive, Photos ou une carte réseau) avec « Choisir un fichier ».", 'sys');
+      addMsg('', "Le navigateur n'arrive plus à lire votre fichier (erreur « " + (e.message || 'lecture') + " »). Re-sélectionne la vidéo depuis la mémoire du téléphone (dossier Téléchargements ou Films, pas depuis Drive, Photos ou une carte réseau) avec « Choisir un fichier ».", 'sys');
     } else {
-      sysOnce('lecerr', 'Erreur de lecture (code ' + e.code + (e.message ? ' : ' + e.message : '') + '). Si elle continue, demande à ton ami de renvoyer la vidéo.', 30000);
+      sysOnce('lecerr', 'Erreur de lecture (code ' + e.code + (e.message ? ' : ' + e.message : '') + '). Si elle continue, demandez à votre ami de renvoyer la vidéo.', 30000);
     }
   });
 
@@ -3089,7 +3089,7 @@
     var probeV = document.createElement('video');
     var canMine = probeV.canPlayType(mimeFor(f.name, f.type) || 'video/mp4');
     if (!canMine) {
-      addMsg('', '« ' + f.name + ' » ne peut peut-être pas être lu par ton navigateur. Il sera envoyé quand même (mode fichier complet), mais la lecture pourrait échouer chez toi ou chez ton ami.', 'sys');
+      addMsg('', '« ' + f.name + ' » ne peut peut-être pas être lu par votre navigateur. Il sera envoyé quand même (mode fichier complet), mais la lecture pourrait échouer chez vous ou chez votre ami.', 'sys');
     }
     return probeFile(f).then(function () { loadFileNow(f); return true; }, function (e) { fileUnreadable(f, e); return false; });
   }
@@ -3110,7 +3110,7 @@
     endScreenTracks();
     if (rtcBroadcaster) { rtcBroadcaster.stop(); rtcBroadcaster = null; holdScreen(sendsActive > 0); }
     if (!openConns().length) addMsg('', "En attente d'un ami : la vidéo lui sera envoyée dès qu'il rejoint.", 'sys');
-    else if (roomMode !== 'file') addMsg('', "Envoi de la vidéo à ton ami. Si le lecteur de ton ami attend des données, utilise « Synchroniser » pour vous recaler.", 'sys');
+    else if (roomMode !== 'file') addMsg('', "Envoi de la vidéo à votre ami. Si le lecteur de votre ami attend des données, utilisez « Synchroniser » pour vous recaler.", 'sys');
   }
   function tryPlay() {
     if (pv.active && !pv.done && (video.ended || pv.starved)) return;     // fin des données reçues : on attend la suite (spinner), play() repartirait du début
@@ -3338,7 +3338,7 @@
         });
       }
     }
-    qCur(owner ? 'Ton fichier' : QUALS[shown].label);
+    qCur(owner ? 'Votre fichier' : QUALS[shown].label);
   }
   // ---------- codec vidéo de la diffusion (hôte) ----------
   var CODECS = [
@@ -3475,9 +3475,9 @@
     }, 12000);
   }
   function ytHelp() {
-    if (location.protocol === 'file:') return "Le site est ouvert comme un simple fichier : YouTube refuse ce mode (erreur 153). Mets le fichier sur un hébergement https gratuit (Netlify Drop, GitHub Pages ou Cloudflare Pages) et ouvre-le depuis ce lien.";
-    if (location.hostname === 'appassets.androidplatform.net') return "L'application n'envoie pas l'adresse de la page à YouTube (erreur 153). Ouvre le site depuis un navigateur via un lien https, ou fais ajouter un referrer dans l'application.";
-    return "YouTube refuse la lecture depuis cette adresse. Vérifie que la page est servie en https et sans l'en-tête Referrer-Policy no-referrer ou same-origin.";
+    if (location.protocol === 'file:') return "Le site est ouvert comme un simple fichier : YouTube refuse ce mode (erreur 153). Mettez le fichier sur un hébergement https gratuit (Netlify Drop, GitHub Pages ou Cloudflare Pages) et ouvrez-le depuis ce lien.";
+    if (location.hostname === 'appassets.androidplatform.net') return "L'application n'envoie pas l'adresse de la page à YouTube (erreur 153). Ouvrez le site depuis un navigateur via un lien https, ou faites ajouter un referrer dans l'application.";
+    return "YouTube refuse la lecture depuis cette adresse. Vérifiez que la page est servie en https et sans l'en-tête Referrer-Policy no-referrer ou same-origin.";
   }
 
   var ytAudioIncoming = false;
@@ -3940,7 +3940,7 @@
       }
       var e = want === 'youtube' ? null : parseEmbed(raw);
       if (!e || (want && e.label !== PF_NAME[want])) {
-        if (want === 'facebook' && /facebook\.com\/share\//.test(raw)) { $('yt-err').textContent = "Les liens « Partager » de Facebook ne marchent pas. Sur téléphone, ouvre ce lien dans Chrome ou Safari (pas dans l'appli Facebook) : il redirige vers la vraie adresse, que tu copies depuis la barre d'adresse (celle qui contient /reel/ ou /watch)."; return; }
+        if (want === 'facebook' && /facebook\.com\/share\//.test(raw)) { $('yt-err').textContent = "Les liens « Partager » de Facebook ne marchent pas. Sur téléphone, ouvrez ce lien dans Chrome ou Safari (pas dans l'appli Facebook) : il redirige vers la vraie adresse, que vous copiez depuis la barre d'adresse (celle qui contient /reel/ ou /watch)."; return; }
         $('yt-err').textContent = want ? "Ce lien n'est pas un lien " + PF_NAME[want] + '.' : tr('m_link_bad');
         return;
       }
@@ -4056,8 +4056,8 @@
     if ($('lede')) $('lede').hidden = true;
     $('invite-code').textContent = fmtId(id) + ' · ' + code;
     $('btn-join').textContent = 'Entrer dans la salle';
-    $('join-title').textContent = 'Choisis ton nom, puis entre';
-    $('name-label').textContent = 'Ton nom dans la salle';
+    $('join-title').textContent = 'Choisissez votre nom, puis entrez';
+    $('name-label').textContent = 'Votre nom dans la salle';
   }
   function exitInviteMode() {
     inviteMode = false;
@@ -4069,7 +4069,7 @@
     if ($('lede')) $('lede').hidden = false;
     $('btn-join').textContent = 'Rejoindre';
     $('join-title').textContent = 'Rejoindre une salle';
-    $('name-label').textContent = 'Ton prénom';
+    $('name-label').textContent = 'Votre prénom';
     $('room-id').value = fmtId(lastJoinId());
     $('code').value = lastJoinCode();
     try { window.history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -4755,8 +4755,8 @@
     btn.classList.add('is-busy', 'lbl'); btn.disabled = true;
     setTimeout(function () { btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false; fn(); }, 500);
   }
-  $('join-next').addEventListener('click', joinNext);
-  $('create-next').addEventListener('click', function () { loadThen($('create-next'), function () { setStep($('card-create'), 2, true); }); });
+  if ($('join-next')) $('join-next').addEventListener('click', joinNext);
+  if ($('create-next')) $('create-next').addEventListener('click', function () { loadThen($('create-next'), function () { setStep($('card-create'), 2, true); }); });
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinNext(); } });
   ['join-recap', 'create-recap'].forEach(function (id) {
     var r = $(id); if (r) r.addEventListener('click', function () { setStep($(id === 'join-recap' ? 'card-join' : 'card-create'), 1, true); });
@@ -5335,7 +5335,7 @@
       $('rec-time').textContent = '0:00';
       recTimer = setInterval(function () { $('rec-time').textContent = fmtDur(Date.now() - recStart); }, 250);
       recAutoStop = setTimeout(function () { stopRec(true); }, 60000);
-    }).catch(function () { rec = null; sysNote('Accès au micro refusé. Autorise le micro dans ton navigateur.'); });
+    }).catch(function () { rec = null; sysNote('Accès au micro refusé. Autorisez le micro dans votre navigateur.'); });
   }
   function stopRec(send) {
     recHold = false;
@@ -5410,7 +5410,7 @@
   $('cfg-font').addEventListener('change', function () { chatCfg.font = this.value; saveChatCfg(); applyChatCfg(); });
   $('cfg-times').addEventListener('change', function () { chatCfg.times = this.checked; saveChatCfg(); applyChatCfg(); });
   $('cfg-clear').addEventListener('click', function () {
-    if (!confirm('Effacer les messages affichés sur cet écran ? Tes amis gardent les leurs.')) return;
+    if (!confirm('Effacer les messages affichés sur cet écran ? Vos amis gardent les leurs.')) return;
     msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
     lastWho = null; lastDayKey = null; awayCount = 0; setCfg(false); updateJump();
   });
@@ -5470,7 +5470,7 @@
   $('poll-create').addEventListener('click', function () {
     var q = $('poll-q').value.trim();
     var opts = Array.prototype.map.call($('poll-opts').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(function (o) { return o; });
-    if (!q || opts.length < 2) { addMsg('', 'Ajoute une question et au moins deux options.', 'sys'); return; }
+    if (!q || opts.length < 2) { addMsg('', 'Ajoutez une question et au moins deux options.', 'sys'); return; }
     if (!isHost && !openConns().length) { lastTry = 0; guestLink(); return; }
     var pid = myCid + '-p' + (++msgSeq) + '-' + Date.now().toString(36);
     seenMids[pid] = 1;
@@ -6209,7 +6209,7 @@
     var keep = acctUser.avatar && acctUser.avatar.indexOf('data:') === 0 ? acctUser.avatar : '';
     window.a2gAuth.saveProfile($('prof-name').value, profPending || keep)
       .then(function () { profPending = null; $('prof-msg').textContent = tr('m_profile_saved'); })
-      .catch(function () { $('prof-msg').textContent = "Impossible d'enregistrer. Vérifie les règles Firestore."; });
+      .catch(function () { $('prof-msg').textContent = "Impossible d'enregistrer. Vérifiez les règles Firestore."; });
   });
   function setAcctMenu(open) {
     var m = $('acct-menu'), b = $('acct-btn');
@@ -6466,7 +6466,7 @@
       row.style.setProperty('--i', String(i));   // les cartes apparaissent l'une après l'autre
       var av = document.createElement('div'); av.className = 'rm-av'; av.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
       var pn = document.createElement('div'); pn.className = 'rm-pn';
-      var nb = document.createElement('b'); nb.textContent = n + (me ? ' (' + (T.rm_you || 'toi') + ')' : '');
+      var nb = document.createElement('b'); nb.textContent = n + (me ? ' (' + (T.rm_you || 'vous') + ')' : '');
       var sm = document.createElement('small'); sm.textContent = i === 0 ? (T.rm_creator || 'Créateur de la salle') : (T.rm_guest || 'Invité');
       pn.appendChild(nb); pn.appendChild(sm); row.appendChild(av); row.appendChild(pn);
       if (i === 0) { var rl = document.createElement('span'); rl.className = 'rm-role'; rl.textContent = T.rm_host || 'Hôte'; row.appendChild(rl); }
@@ -6584,44 +6584,25 @@
       var d = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 1;
       try { return el.animate(kf, { duration: ms * d, delay: (delay || 0) * d, easing: ease, fill: 'both' }).finished.catch(function () {}); } catch (e) { return Promise.resolve(); }
     }
-    function dist() { var c = $('chooser'); return c && c.offsetParent ? Math.round(c.getBoundingClientRect().width * 0.55) : 0; }
+    /* la vidéo s'ouvre dans une fenêtre par-dessus la page : la page derrière ne bouge pas */
+    if (back) { back.textContent = '\u2715'; back.removeAttribute('data-i18n'); }
+    document.body.appendChild(box);      // hors de la page d'accueil : la fenêtre couvre tout l'écran
     function open() {
       busy = true; btn.setAttribute('aria-expanded', 'true');
-      try { var pv0 = $('promo-video'); if (pv0 && pv0.preload === 'none') { pv0.preload = 'metadata'; pv0.load(); } } catch (e) {}   // vidéo chargée seulement à l'ouverture du « i »
-      var a = $('choose-create'), b = $('choose-join'), x = dist(), vis = { opacity: 1, transform: 'none' };
-      Promise.all(x ? [
-        anim(a, [vis, { opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }], 750, 'cubic-bezier(.5,0,.75,0)'),
-        anim(b, [vis, { opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }], 750, 'cubic-bezier(.5,0,.75,0)')
-      ] : []).then(function () {
-        return anim(wrap, [{ opacity: 1 }, { opacity: 0 }], 320, 'ease-out');
-      }).then(function () {
-        wrap.hidden = true; clear(wrap); clear(a); clear(b);
-        box.hidden = false;
-        {
-          var pv = $('promo-vp'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          requestAnimationFrame(function () { try { pv.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { pv.scrollIntoView(); } });
-        }
-        var items = [$('promo-vp'), box.querySelector('.how h2')].concat([].slice.call(box.querySelectorAll('.features li'))).concat([back]);
-        var rise = function (y, s) { return [{ opacity: 0, transform: 'translateY(' + y + 'px) scale(' + s + ')' }, { opacity: 1, transform: 'none' }]; };
-        return Promise.all(items.map(function (el, i) {
-          return i === 0 ? anim(el, [{ opacity: 0 }, { opacity: 1 }], 1500, 'ease-in-out') : anim(el, rise(12, 1), 700, 'ease-out', 700 + (i - 1) * 160);
-        })).then(function () { items.forEach(clear); });
-      }).then(function () { clear(box); busy = false; });
+      try { var pv0 = $('promo-video'); if (pv0 && pv0.preload === 'none') { pv0.preload = 'metadata'; pv0.load(); } } catch (e) {}   // vidéo chargée seulement à l'ouverture
+      if (back) { var close_ = tr('close', 'Close'); back.title = close_; back.setAttribute('aria-label', close_); }
+      box.hidden = false;
+      // lecture dès l'ouverture, tant qu'on est dans le clic ; si le navigateur refuse, le bouton ▶ reste affiché
+      var pl = $('promo-video'); if (pl) { try { var pr = pl.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+      anim(box, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease-out').then(function () { clear(box); busy = false; });
     }
     function close() {
       busy = true; btn.setAttribute('aria-expanded', 'false');
       var v = $('promo-video'); try { v && v.pause(); } catch (e) {}
-      var a = $('choose-create'), b = $('choose-join');
-      anim(box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], 520, 'ease-in').then(function () {
-        box.hidden = true; clear(box); wrap.hidden = false;
-        var x = dist(), hid = { opacity: 0 }, vis = { opacity: 1, transform: 'none' };
-        return Promise.all([
-          anim(wrap, [hid, { opacity: 1 }], 320, 'ease-out'),
-          x ? anim(a, [{ opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }, vis], 800, 'cubic-bezier(.2,.8,.2,1)') : null,
-          x ? anim(b, [{ opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }, vis], 800, 'cubic-bezier(.2,.8,.2,1)') : null
-        ]);
-      }).then(function () { clear(wrap); clear(a); clear(b); busy = false; });
+      anim(box, [{ opacity: 1 }, { opacity: 0 }], 160, 'ease-in').then(function () { box.hidden = true; clear(box); busy = false; });
     }
+    box.addEventListener('click', function (e) { if (e.target === box && !box.hidden) toggle(); });      // clic à côté de la vidéo
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden && !document.fullscreenElement) toggle(); });
     function toggle() { if (busy) return; if (box.hidden) open(); else close(); }
     function lab() { var x = tr('how_h', 'How it works'); btn.title = x; btn.setAttribute('aria-label', x); }
     lab(); setTimeout(lab, 700); setTimeout(lab, 2000);
@@ -6673,10 +6654,27 @@
     function paint() {
       el.textContent = '';
       var tx = document.createElement('span'); tx.className = 'tip-txt'; tx.textContent = tr('tip_' + (idx + 1), '');
+      if (idx === FIRST) {                              // seul le « ici » après « Cliquez » ouvre la vidéo de présentation
+        var m = /^([\s\S]*(?:Cliquez |Click |انقر ))(ici|here|هنا)([\s\S]*)$/.exec(tx.textContent);
+        if (m) {
+          var u = document.createElement('span'); u.className = 'tip-link'; u.textContent = m[2];
+          u.setAttribute('role', 'button'); u.tabIndex = 0;
+          // le padding agrandit la zone à toucher sans déplacer le texte
+          u.style.cssText = 'cursor:pointer;pointer-events:auto;text-decoration:underline;text-underline-offset:4px;font-weight:700;padding:10px 6px;margin:0 -6px';
+          var go = function () { var b = $('how-btn'); if (b) b.click(); };
+          u.addEventListener('click', go);
+          u.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+          tx.textContent = ''; tx.append(m[1], u, m[3]);
+        }
+      }
       el.appendChild(tx);
     }
+    // tant que la vidéo n'a jamais été ouverte sur cet appareil, la phrase « Cliquez ici » reste affichée
+    var SEEN = 'a2g-video-vue', seen = false;
+    try { seen = localStorage.getItem(SEEN) === '1'; } catch (e) {}
+    if ($('how-btn')) $('how-btn').addEventListener('click', function () { seen = true; try { localStorage.setItem(SEEN, '1'); } catch (e) {} });
     function next() {
-      if (document.hidden || !el.offsetParent) return;
+      if (!seen || document.hidden || !el.offsetParent) return;
       el.classList.add('tip-out');
       setTimeout(function () { idx = draw(); paint(); el.classList.remove('tip-out'); }, 1300);
     }

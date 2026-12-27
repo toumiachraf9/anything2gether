@@ -14,6 +14,8 @@
       if (tab === t[0]) return;
       $('home-error').textContent = ''; var r = $('home-retry'); if (r) r.hidden = true;
       show(t[0]);
+      // l'onglet « Rejoindre » commence toujours par l'ID, même si un ancien ID est mémorisé (sauf lien d'invitation)
+      if (t[0] === 'join') queueMicrotask(function () { if (!($('invite') && !$('invite').hidden)) cj.dataset.step = '1'; });
     });
     tabs.appendChild(b); btn[t[0]] = b;
   });

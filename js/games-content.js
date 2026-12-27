@@ -4,25 +4,25 @@ var GAME_LANGS = ['fr', 'en', 'ar'];
 var GAME_T = {
   fr: {
     games_title: 'Jeux', close: 'Fermer', back: 'Retour aux jeux', join: 'Rejoindre la partie', stop: 'Arrêter la partie',
-    menu_intro: 'Choisis un jeu à jouer ensemble. Une seule partie à la fois.',
+    menu_intro: 'Choisissez un jeu à jouer ensemble. Une seule partie à la fois.',
     name_ttt: 'Morpion', desc_ttt: 'Aligne 3 symboles',
     name_rps: 'Pierre-feuille-ciseaux', desc_rps: 'Pierre, feuille, ciseaux à deux',
     name_c4: 'Puissance 4', desc_c4: 'Aligne 4 jetons à deux',
-    name_wordle: 'Mot mystère', desc_wordle: 'Trouve le mot de Lost ou The 100',
+    name_wordle: 'Mot mystère', desc_wordle: 'Trouvez le mot de Lost ou The 100',
     name_quiz: 'Quiz', desc_quiz: 'Questions et score',
-    pick_lang: 'Choisis la langue de la partie', lang_back: 'Retour aux jeux',
-    lobby: "En attente d'un second joueur…", turn: 'Au tour de {n}', you: '(toi)',
+    pick_lang: 'Choisissez la langue de la partie', lang_back: 'Retour aux jeux',
+    lobby: "En attente d'un second joueur…", turn: 'Au tour de {n}', you: '(vous)',
     win_named: '{n} a gagné !', draw: 'Match nul !',
     rps_win: '{n} gagne la manche !', rps_draw: 'Égalité !', rps_secret: 'Les deux joueurs choisissent en secret.',
-    rps_sent: "Choix envoyé, en attente de l'adversaire…", rps_pick: 'Fais ton choix.', next_round: 'Manche suivante',
+    rps_sent: "Choix envoyé, en attente de l'adversaire…", rps_pick: 'Faites votre choix.', next_round: 'Manche suivante',
     rps_pierre: 'Pierre', rps_feuille: 'Feuille', rps_ciseaux: 'Ciseaux',
     wordle_status: 'Essai {i} / 6 : propose un mot de 5 lettres.', wordle_win: 'Bravo, trouvé !', wordle_lose: 'Perdu. Le mot était : {w}',
     wordle_len: 'Le mot doit faire 5 lettres.', word_ph: 'mot de 5 lettres', validate: 'Valider',
     quiz_q: 'Question {i} / {n}', quiz_done: 'Quiz terminé !', reveal: 'Révéler', next_q: 'Question suivante', see_result: 'Voir le résultat',
     scores: 'Scores : ', none: '—', score_line: 'Score :', draws: 'égalités',
-    invite: "{n} t'invite à jouer : {g}", accept: 'Accepter', refuse: 'Refuser',
+    invite: "{n} vous invite à jouer : {g}", accept: 'Accepter', refuse: 'Refuser',
     started: 'Une partie vient de commencer', no_conn: "Pas de connexion à l'hôte : reviens à la salle",
-    sent: 'Envoyé : {a}', not_linked: "La salle n'est pas reliée. Reviens à la salle et touche Jeux."
+    sent: 'Envoyé : {a}', not_linked: "La salle n'est pas reliée. Revenez à la salle et touchez Jeux."
   },
   en: {
     games_title: 'Games', close: 'Close', back: 'Back to games', join: 'Join the game', stop: 'Stop the game',
@@ -314,7 +314,7 @@ function pickColorSubject() { return COLOR_SUBJECTS[gRand(COLOR_SUBJECTS.length)
 
 var GT_EXTRA = {
   fr: { name_series: 'Quiz Lost / The 100', desc_series: 'Questions sur les deux séries', name_color: 'Coloriage', desc_color: 'Colorie une image à tour de rôle',
-        pick_color: 'Choisis une couleur, puis touche une zone', color_done: 'Coloriage terminé !', save_img: "Sauvegarder l'image", color_join: 'Rejoindre le coloriage' },
+        pick_color: 'Choisissez une couleur, puis touchez une zone', color_done: 'Coloriage terminé !', save_img: "Sauvegarder l'image", color_join: 'Rejoindre le coloriage' },
   en: { name_series: 'Lost / The 100 quiz', desc_series: 'Questions about both shows', name_color: 'Coloring', desc_color: 'Color a picture, one turn at a time',
         pick_color: 'Pick a color, then tap an area', color_done: 'Coloring finished!', save_img: 'Save image', color_join: 'Join the coloring' },
   ar: { name_series: 'مسابقة Lost / The 100', desc_series: 'أسئلة عن المسلسلين', name_color: 'تلوين', desc_color: 'لوّن صورة بالتناوب',
@@ -354,14 +354,14 @@ Object.keys({fr:1,en:1,ar:1}).forEach(function (l) {
 var GUESS_CHARS = ['Jack','Kate','Sawyer','Locke','Hurley','Sayid','Ben','Juliet','Jin','Sun','Charlie','Desmond','Clarke','Bellamy','Octavia','Raven','Finn','Lexa','Murphy','Monty','Harper','Jasper','Abby','Jaha','Kane','Lincoln'];
 var MEM_SYMBOLS = ['🌊','✈️','🔥','🧭','🐻','📻','🌳','🗝️'];
 var GT_GAMES = {
-  fr: { name_guess: 'Devine le personnage', desc_guess: 'Pose des questions oui / non', name_hang: 'Pendu', desc_hang: 'Trouve le mot lettre par lettre',
-        name_draw: 'Dessin et devinette', desc_draw: 'Dessine, les autres devinent', name_memory: 'Memory', desc_memory: 'Retrouve les paires', name_wheel: 'Roue des mots', desc_wheel: 'Un mot chacun, la roue choisit',
-        g_pick: 'Choisis le personnage secret', g_wait_pick: '{n} choisit le personnage secret…', g_ask_ph: 'Pose une question oui / non', g_ask: 'Demander',
-        g_yes: 'Oui', g_no: 'Non', g_maybe: 'Parfois', g_guess_ph: 'Ton hypothèse', g_guess: 'Deviner', g_qleft: '{n} questions restantes',
+  fr: { name_guess: 'Devine le personnage', desc_guess: 'Posez des questions oui / non', name_hang: 'Pendu', desc_hang: 'Trouvez le mot lettre par lettre',
+        name_draw: 'Dessin et devinette', desc_draw: 'Dessine, les autres devinent', name_memory: 'Memory', desc_memory: 'Retrouvez les paires', name_wheel: 'Roue des mots', desc_wheel: 'Un mot chacun, la roue choisit',
+        g_pick: 'Choisissez le personnage secret', g_wait_pick: '{n} choisit le personnage secret…', g_ask_ph: 'Posez une question oui / non', g_ask: 'Demander',
+        g_yes: 'Oui', g_no: 'Non', g_maybe: 'Parfois', g_guess_ph: 'Votre hypothèse', g_guess: 'Deviner', g_qleft: '{n} questions restantes',
         g_win_guess: '{n} a trouvé !', g_win_thinker: "{n} gagne : personne n'a trouvé", g_guessed: 'Trouvé',
-        g_hang_word: 'Choisis un mot secret', g_wait_word: 'En attente du mot de {n}…', g_word_ph: 'Mot secret', g_send: 'Valider',
+        g_hang_word: 'Choisissez un mot secret', g_wait_word: 'En attente du mot de {n}…', g_word_ph: 'Mot secret', g_send: 'Valider',
         g_letter_ph: 'Une lettre', g_try: 'Essayer', g_miss: 'Erreurs : {m} / 6', g_hang_win: 'Bravo, mot trouvé !', g_hang_lose: 'Perdu. Le mot était : {w}',
-        g_draw_word: 'Choisis le mot à dessiner', g_draw_wait: '{n} choisit le mot à dessiner…', g_draw_turn: '{n} dessine', g_draw_ph: 'Ta réponse',
+        g_draw_word: 'Choisissez le mot à dessiner', g_draw_wait: '{n} choisit le mot à dessiner…', g_draw_turn: '{n} dessine', g_draw_ph: 'Votre réponse',
         g_clear: 'Effacer', g_round_over: '{n} a trouvé ! Le mot était : {w}', g_next_round: 'Manche suivante',
         g_mem_turn: 'Au tour de {n}', g_mem_done: 'Partie terminée !', g_scores: 'Scores : ' },
   en: { name_guess: 'Guess the character', desc_guess: 'Ask yes / no questions', name_hang: 'Hangman', desc_hang: 'Find the word letter by letter',

@@ -1854,6 +1854,15 @@
   #yt-results small { font-size: 11px; color: var(--muted); }
   #yt-results .yt-msg { margin: 0; font-size: 13px; color: var(--muted); }
 </style>
+<style>
+/* vidéo de présentation dans une fenêtre, sans le texte */
+html body #intro-box.intro-box:not([hidden]) { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; width: auto; max-width: none; margin: 0; padding: 56px 12px 16px; box-sizing: border-box; border: 0; border-radius: 0; background: rgba(8, 8, 14, .9); }
+html body #intro-box .how { display: none; }
+html body #intro-box .promo-vp { margin: 0; flex: none; width: min(960px, 100%, calc((100vh - 80px) * 16 / 9)); width: min(960px, 100%, calc((100dvh - 80px) * 16 / 9)); max-width: 100%; }
+@media (max-width: 700px) { html body #intro-box .promo-vp { width: min(360px, 100%, calc((100vh - 80px) * 9 / 16)); width: min(360px, 100%, calc((100dvh - 80px) * 9 / 16)); } }
+html body #intro-box .promo-vp:fullscreen { width: 100%; height: 100%; }
+html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 12px; inset-inline-start: auto; z-index: 6; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 999px; font-size: 18px; opacity: 1; pointer-events: auto; }
+</style>
 </head>
 <body>
 
@@ -2216,7 +2225,7 @@
         </div>
         <div class="poll-pop" id="poll-pop" hidden>
           <div class="poll-title">Nouveau sondage</div>
-          <input type="text" id="poll-q" maxlength="120" placeholder="Pose ta question">
+          <input type="text" id="poll-q" maxlength="120" placeholder="Posez votre question">
           <div class="poll-opts" id="poll-opts"></div>
           <button class="btn small" id="poll-add" type="button">+ Ajouter une option</button>
           <div class="poll-actions">
@@ -2350,13 +2359,13 @@
 
 <script src="js/devpanel.js?v=a380c1eb"></script>
 <script src="js/app-2.js?v=99b16a1c"></script>
-<script src="js/games-content.js?v=48a5b882"></script>
+<script src="js/games-content.js?v=1f8e6576"></script>
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/wheel.js?v=ac0f65f9"></script>
 <script src="js/games.js?v=64e8448e"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=e6649a59"></script>
-<script src="js/settings-drawer.js?v=9f0436d8"></script>
+<script src="js/app-3.js?v=4e3bf7bf"></script>
+<script src="js/settings-drawer.js?v=efe3b702"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
@@ -2734,7 +2743,7 @@ html body .bgl .amb { filter: grayscale(1) brightness(.95); }
 <script src="js/namefield-adaptive.js?v=f46f33f1"></script>
 <script src="js/yt-search.js?v=ffc9f286"></script>
 <script src="js/kb-freeze.js?v=b59a3bc2"></script>
-<script src="js/panel-tabs.js?v=6cb04ac5"></script>
+<script src="js/panel-tabs.js?v=620d1981"></script>
 <script src="js/panel-anim.js?v=11427eb0"></script>
 <script src="js/home-error.js?v=994f633b"></script>
 </body>
