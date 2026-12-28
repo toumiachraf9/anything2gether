@@ -4050,7 +4050,7 @@
      2) chaque appareil la garde 30 minutes (localStorage) ;
      3) si CLOUD_URL est rempli, l'hôte la dépose aussi, chiffrée, chez Cloudflare.
      Cloudflare muet ou quota épuisé : la copie de l'appareil prend le relais. */
-  var CLOUD_URL = '';   // adresse du Worker « a2g-salles », ex. 'https://a2g-salles.moncompte.workers.dev'
+  var CLOUD_URL = 'https://a2g-salles.toumiachraf9.workers.dev';   // adresse du Worker « a2g-salles », ex. 'https://a2g-salles.moncompte.workers.dev'
   var ROOM_TTL = 30 * 60 * 1000;
   var succ = { order: [], snap: null }, revive = null, takingOver = false, takeTries = 0, takeT = null, takeDone = null;
   var SURV = {
