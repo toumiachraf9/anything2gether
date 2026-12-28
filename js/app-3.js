@@ -2886,7 +2886,7 @@
         if (isHost) return;                                   // un ami est parti : la salle reste ouverte, sans message
         if (joinedOnce) {                                   // déjà entré dans la salle : on réessaie, sans renvoyer à l'accueil
           lastUnavail = Date.now();
-        } else backHome(tr('m_no_room'));
+        } else joinEmpty();
       }
       else if (e.type === 'unavailable-id' && isHost && takingOver) {
         try { peer.destroy(); } catch (x) {}
@@ -4099,9 +4099,9 @@
   function shaBuf(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); }
   function cloudName(tok) { return shaBuf('a2g-d:' + tok).then(function (b) { return Array.from(new Uint8Array(b), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }); }
   function cloudKey(tok) { return shaBuf('a2g-k:' + tok).then(function (b) { return crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['encrypt', 'decrypt']); }); }
-  function seal(x) {
+  function seal(x, secret) {
     var iv = crypto.getRandomValues(new Uint8Array(12));
-    return cloudKey(x.tok).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(x))); }).then(function (c) {
+    return cloudKey(secret).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(x))); }).then(function (c) {
       var a = new Uint8Array(12 + c.byteLength), t = ''; a.set(iv); a.set(new Uint8Array(c), 12);
       for (var i = 0; i < a.length; i += 8192) t += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
       return btoa(t);
@@ -4111,22 +4111,42 @@
     var a = Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); });
     return cloudKey(tok).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, k, a.subarray(12)); }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
   }
-  function cloudGet(tok) {
+  function cloudFetch(secret) {
     if (!CLOUD_URL) return Promise.resolve(null);
     var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 5000);
-    return cloudName(tok).then(function (n) { return fetch(CLOUD_URL + '/r/' + n, { signal: ctl.signal }); })
+    return cloudName(secret).then(function (n) { return fetch(CLOUD_URL + '/r/' + n, { signal: ctl.signal }); })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.d) return null;
-        return unseal(j.d, tok).then(function (x) {
-          if (!validSnap(x, tok)) return null;
-          // vidéo en lecture au moment où tout le monde est parti : on ajoute le temps écoulé jusqu'au départ
-          if (x.media && x.media.p && j.closedAt > j.savedAt) x.media.t += (j.closedAt - j.savedAt) / 1000;
-          return { s: x, savedAt: j.closedAt || j.savedAt };
-        });
+        return unseal(j.d, secret).then(function (x) { return { x: x, savedAt: j.savedAt, closedAt: j.closedAt }; });
       })
       .catch(function () { return null; })
       .then(function (v) { clearTimeout(tm); return v; });
+  }
+  function cloudGet(tok) {
+    return cloudFetch(tok).then(function (r) {
+      if (!r || !validSnap(r.x, tok)) return null;
+      var x = r.x;
+      // vidéo en lecture au moment où tout le monde est parti : on ajoute le temps écoulé jusqu'au départ
+      if (x.media && x.media.p && r.closedAt > r.savedAt) x.media.t += (r.closedAt - r.savedAt) / 1000;
+      return { s: x, savedAt: r.closedAt || r.savedAt };
+    });
+  }
+  // second « tiroir » rangé sous ID-code : il ne contient que le jeton, pour rouvrir sans le lien
+  var alias = { ws: null, key: '', retryAt: 0 };
+  function aliasClose() { var w = alias.ws; alias.ws = null; alias.key = ''; alias.retryAt = 0; if (w) { try { w.close(); } catch (e) {} } }
+  function aliasKeep(x) {
+    var secret = x.id + '-' + x.code, key = secret + x.tok;
+    if (alias.key !== key) aliasClose();
+    if (alias.ws && alias.ws.readyState < 2) return;
+    if (Date.now() < alias.retryAt) return;
+    alias.key = key; alias.retryAt = Date.now() + 60000;
+    Promise.all([seal({ tok: x.tok }, secret), cloudName(secret)]).then(function (v) {
+      if (!isHost || alias.key !== key) return;
+      var w = alias.ws = new WebSocket(CLOUD_URL.replace(/^http/, 'ws') + '/r/' + v[1]);
+      w.onopen = function () { w.send(v[0]); };
+      w.onclose = w.onerror = function () { if (alias.ws === w) alias.ws = null; };
+    }).catch(function () {});
   }
   var cloud = { ws: null, tok: '', pending: '', retryAt: 0 };
   function cloudClose() { var w = cloud.ws; cloud.ws = null; cloud.pending = ''; if (w) { try { w.close(); } catch (e) {} } }
@@ -4136,7 +4156,8 @@
   }
   function cloudSend(x) {
     if (!CLOUD_URL || !window.crypto || !crypto.subtle) return;
-    seal(x).then(function (data) {
+    aliasKeep(x);
+    seal(x, x.tok).then(function (data) {
       if (!isHost || x.tok !== linkTok || data.length > 250000) return;
       if (cloud.tok !== x.tok) { cloudClose(); cloud.tok = x.tok; }
       cloud.pending = data;
@@ -4239,6 +4260,33 @@
     var local = loadLocal(t);
     return cloudGet(t).then(function (c) { return c && (!local || c.savedAt >= local.savedAt - 15000) ? c.s : local && local.s; });
   }
+  function findByCode(id, code) {
+    loadLocal('');                                   // efface d'abord les copies périmées
+    var mine = null, at = 0;
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf(LS_ROOM) !== 0) return;
+        var o = JSON.parse(localStorage.getItem(k));
+        if (o && o.s && o.s.id === id && o.s.code === code && o.at > at && validSnap(o.s, o.s.tok)) { mine = o.s; at = o.at; }
+      });
+    } catch (e) {}
+    return cloudFetch(id + '-' + code).then(function (r) {
+      var t = r && r.x && /^[A-Za-z0-9]{12}$/.test(r.x.tok) ? r.x.tok : (mine && mine.tok);
+      if (!t) return null;
+      return findRoom(t).then(function (x) { return x && x.id === id && x.code === code ? x : mine; });
+    });
+  }
+  // personne dans la salle demandée par ID et code : on la rouvre depuis sa copie
+  function joinEmpty() {
+    var id = roomId, code = roomCode, my = ++joinTry;
+    try { peer && peer.destroy(); } catch (e) {}
+    peer = null;
+    findByCode(id, code).then(function (x) {
+      if (my !== joinTry) return;
+      if (!x) { backHome(tr('m_no_room')); return; }
+      revive = x; linkTok = x.tok; reviveRoom();
+    });
+  }
   function reviveRoom() {
     var x = revive; revive = null;
     inviteMode = false; roomMode = savedMode();
@@ -4332,7 +4380,7 @@
     setNameHidden(false);
     if (window.a2gFolio) window.a2gFolio.reset();
     enterTok++;                                          // annule une entrée encore en attente (code refusé)
-    stopLink(); linkTok = ''; showHomeUrl();
+    stopLink(); cloudClose(); aliasClose(); linkTok = ''; showHomeUrl();
     setBusy(false);
     try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     holdScreen(false);
@@ -4961,7 +5009,7 @@
       joinChecking = false;
       btn.classList.remove('is-busy', 'lbl'); btn.textContent = orig; btn.disabled = false;
       var ok = res[0];
-      if (ok === true) { setStep($('card-join'), 2, true); return; }
+      if (ok === true || (ok === false && CLOUD_URL)) { setStep($('card-join'), 2, true); return; }
       $('home-error').textContent = ok === false ? tr('m_no_room') : tr('m_server_slow');
       errFocus('room-id');
     });
