@@ -6,7 +6,7 @@
   var lbl = document.getElementById('name-label');
   var m = document.createElement('span');
   m.setAttribute('aria-hidden', 'true');
-  m.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0;';
+  m.style.cssText = 'position:fixed;visibility:hidden;white-space:pre;left:0;top:0;pointer-events:none;';
   document.body.appendChild(m);
   function fit() {
     var cs = window.getComputedStyle(i);

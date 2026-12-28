@@ -1,23 +1,19 @@
 /* Volet unique : onglets Créer / Rejoindre, pseudo dans le volet. La logique des salles (app-3.js) ne change pas. */
 (function () {
   function $(i) { return document.getElementById(i); }
-  var cards = $('cards'), chooser = $('chooser'), cc = $('card-create'), cj = $('card-join');
+  var cards = $('cards'), cc = $('card-create'), cj = $('card-join');
   var nf = document.querySelector('.namefield'), home = $('home');
-  if (!cards || !chooser || !cc || !cj || !nf || !home) return;
-  var tabs = document.createElement('div'); tabs.className = 'ptabs'; tabs.setAttribute('role', 'tablist');
-  var btn = {};
-  [['create', 'create_h', 'Create a room'], ['join', 'join_h', 'Join a room']].forEach(function (t) {
-    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab');
-    var from = $('choose-' + t[0]);
-    b.setAttribute('data-i18n', t[1]); b.textContent = from ? from.textContent : t[2];
-    b.addEventListener('click', function () {
-      if (tab === t[0]) return;
+  var tabs = document.querySelector('#cards .ptabs');          // écrit directement dans app.html
+  if (!cards || !cc || !cj || !nf || !home || !tabs) return;
+  var btn = { create: $('tab-create'), join: $('tab-join') };
+  Object.keys(btn).forEach(function (w) {
+    btn[w].addEventListener('click', function () {
+      if (tab === w) return;
       $('home-error').textContent = ''; var r = $('home-retry'); if (r) r.hidden = true;
-      show(t[0]);
+      show(w);
       // l'onglet « Rejoindre » commence toujours par l'ID, même si un ancien ID est mémorisé (sauf lien d'invitation)
-      if (t[0] === 'join') queueMicrotask(function () { if (!($('invite') && !$('invite').hidden)) cj.dataset.step = '1'; });
+      if (w === 'join') queueMicrotask(function () { if (!($('invite') && !$('invite').hidden)) cj.dataset.step = '1'; });
     });
-    tabs.appendChild(b); btn[t[0]] = b;
   });
   var tab = 'create';
   function show(w) { cards.hidden = false; cc.hidden = w !== 'create'; cj.hidden = w !== 'join'; sync(); }
@@ -55,4 +51,5 @@
   addEventListener('resize', later); later();
   home.classList.add('has-tabs');
   sync();
+  home.classList.add('tabs-ready');                          // le volet est complet : on l'affiche
 })();

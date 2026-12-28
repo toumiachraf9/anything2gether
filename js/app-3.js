@@ -2733,34 +2733,6 @@
 
 
   // animation de la page de choix : sa taille s'adapte à la place libre de l'écran (masquée seulement s'il n'y a presque pas de place)
-  (function () {
-    var home = document.getElementById('home'), tip = document.querySelector('#home .anim-tip'), raf = 0;
-    if (!home || !tip) return;
-    function measure() {
-      tip.style.visibility = ''; tip.style.height = ''; tip.style.margin = '';
-      var lo = 0, hi = Math.min(460, home.clientWidth - 16), i;
-      function over(w) { tip.style.setProperty('--tip-w', w + 'px'); return home.scrollHeight > home.clientHeight; }
-      if (!over(hi)) lo = hi; else { for (i = 0; i < 8; i++) { var m = (lo + hi) / 2; if (over(m)) hi = m; else lo = m; } }
-      return Math.max(0, Math.floor(lo) - 2);
-    }
-    function fit() {
-      raf = 0;
-      var ch = document.getElementById('chooser');
-      if (window.innerWidth > 700 || !ch || ch.hidden || home.classList.contains('kb-on')) return;
-      home.classList.remove('tip-tight');
-      var w = measure();
-      if (w < 170) { home.classList.add('tip-tight'); w = Math.max(w, measure()); }   // écran court : on resserre l'en-tête pour garder l'animation
-      tip.style.setProperty('--tip-w', w + 'px');
-      if (w < 120) tip.style.setProperty('--tip-w', '120px');   // jamais masquée : elle contient le bouton « Comment ça marche »
-    }
-    function sched() { if (!raf) raf = requestAnimationFrame(fit); }
-    window.addEventListener('resize', sched); window.addEventListener('orientationchange', sched);
-    if (window.ResizeObserver) { var ro = new ResizeObserver(sched); ro.observe(home); ['.home-head', '.home-bottom', '.home-wrap'].forEach(function (q) { var e = home.querySelector(q); if (e) ro.observe(e); }); }
-    window.addEventListener('load', sched);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(sched);
-    if (window.MutationObserver) new MutationObserver(sched).observe($('chooser'), { attributes: true, attributeFilter: ['hidden'] });
-    setTimeout(sched, 50); setTimeout(sched, 600);
-  })();
   /* ---------- réseau : connexion ---------- */
   /* Serveurs de connexion (STUN + TURN) : le TURN relaie la vidéo quand la connexion directe échoue (4G, certaines box).
      Remplace les identifiants TURN par les tiens si tu en as (plus fiable que le service public de test). */
@@ -4016,7 +3988,6 @@
   }
   function backBtns() { return document.querySelectorAll('.choose-back'); }
   function showCards(which) {                 // affiche seulement la carte choisie (créer ou rejoindre)
-    $('chooser').hidden = true;
     $('cards').hidden = false;
     backBtns().forEach(function (b) { b.hidden = false; });
     $('card-create').hidden = which !== 'create';
@@ -4024,26 +3995,7 @@
     $('home-error').textContent = '';
     setNameHidden(!!$('name').value.trim());   // pseudo saisi : le champ disparaît dès qu'on ouvre créer / rejoindre
   }
-  function showChooser() {                   // retour au choix initial : codes cachés
-    hideRetry();
-    setNameHidden(false);
-    $('chooser').hidden = false;
-    $('choose-load').hidden = true;
-    $('cards').hidden = true;
-    backBtns().forEach(function (b) { b.hidden = true; });
-    $('home-error').textContent = '';
-  }
-  // invitation : le champ du nom prend la place du titre dans le volet ; il revient ensuite à sa place d'origine
-  var nameSpot = null;
-  function nameInCard(on) {
-    var nf = document.querySelector('.namefield'), t = $('join-title');
-    if (!nf || !t) return;
-    if (on && !nameSpot) { nameSpot = document.createComment('namefield'); nf.parentNode.insertBefore(nameSpot, nf); t.parentNode.insertBefore(nf, t); }
-    else if (!on && nameSpot) { nameSpot.parentNode.insertBefore(nf, nameSpot); nameSpot.remove(); nameSpot = null; }
-    t.style.display = on ? 'none' : '';
-  }
   function enterInviteMode(id, code) {
-    nameInCard(true);
     inviteMode = true;
     $('room-id').value = fmtId(id);
     $('code').value = code;
@@ -4056,19 +4008,16 @@
     if ($('lede')) $('lede').hidden = true;
     $('invite-code').textContent = fmtId(id) + ' · ' + code;
     $('btn-join').textContent = 'Entrer dans la salle';
-    $('join-title').textContent = 'Choisissez votre nom, puis entrez';
     $('name-label').textContent = 'Votre nom dans la salle';
   }
   function exitInviteMode() {
     inviteMode = false;
-    nameInCard(false);
     showCards('create');
     $('field-code').hidden = false;
     $('field-id').hidden = false;
     $('invite').hidden = true;
     if ($('lede')) $('lede').hidden = false;
     $('btn-join').textContent = 'Rejoindre';
-    $('join-title').textContent = 'Rejoindre une salle';
     $('name-label').textContent = 'Votre prénom';
     $('room-id').value = fmtId(lastJoinId());
     $('code').value = lastJoinCode();
@@ -4199,16 +4148,12 @@
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(room.id);
       b.addEventListener('click', function () {
         $('home-error').textContent = '';
-        $('choose-join').click();                       // ouvre le panneau « Rejoindre » (sinon rien ne se voit)
-        var t0 = Date.now(), iv = setInterval(function () {
-          var r = $('room-id'); if (!r) return clearInterval(iv);
-          if (r.offsetParent || Date.now() - t0 > 2500) {
-            clearInterval(iv); r.value = fmtId(room.id);
-            var fineP = window.matchMedia('(pointer: fine)').matches;   // mobile : pas de focus auto (le clavier ne s'ouvre pas tout seul)
-            if (room.code) { $('code').value = String(room.code).toUpperCase(); if (fineP) $('name').focus(); }   // code déjà enregistré : il est rempli
-            else if (fineP) $('code').focus();
-          }
-        }, 60);
+        // salle récente : on remplit l'ID (et le code), puis on ouvre « Rejoindre » à l'étape du code
+        $('room-id').value = fmtId(room.id);
+        if (room.code) $('code').value = String(room.code).toUpperCase();
+        showCards('join');
+        queueMicrotask(function () { $('card-join').dataset.step = '1'; });   // comme avant : on arrive sur l'ID, déjà rempli
+        if (window.matchMedia('(pointer: fine)').matches) $(room.code ? 'name' : 'code').focus();   // mobile : le clavier ne s'ouvre pas tout seul
       });
       list.appendChild(b);
     });
@@ -4607,7 +4552,6 @@
     myName = n; setBusy(true, 'join'); joinRoom(id, code);
   });
   $('invite-own').addEventListener('click', exitInviteMode);
-  var chooseBusy = false;
   // « Réessayer » : après un échec de connexion, relance avec le pseudo et le code déjà saisis
   var lastAttempt = null, RETRY_TXT = { fr: 'Réessayer', en: 'Try again', ar: 'إعادة المحاولة' };
   function retryBtnEl() {
@@ -4641,44 +4585,6 @@
     }
   }
   ['name', 'code'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('input', hideRetry); });
-  function fadeOut(el, ms, next) {           // sortie animée, puis on cache l'élément et on enchaîne
-    el.classList.add('ch-out');
-    setTimeout(function () { el.classList.remove('ch-out'); el.hidden = true; next(); }, ms);
-  }
-  function chooseWithLoad(which) {           // le bouton cliqué charge sur place, l'autre s'assombrit ; ensuite la carte s'affiche
-    if (chooseBusy) return;
-    chooseBusy = true;
-    var on = $(which === 'create' ? 'choose-create' : 'choose-join');
-    var other = $(which === 'create' ? 'choose-join' : 'choose-create');
-    on.dataset.orig = on.textContent;
-    on.textContent = tr('btn_loading', 'Chargement…');
-    on.classList.add('busy'); on.disabled = true;
-    other.classList.add('dimmed'); other.disabled = true;
-    setTimeout(function () {
-      on.classList.remove('busy'); on.disabled = false;
-      on.textContent = on.dataset.orig; delete on.dataset.orig;
-      other.classList.remove('dimmed'); other.disabled = false;
-      fadeOut($('chooser'), 200, function () {
-        chooseBusy = false;
-        showCards(which);
-      });
-    }, 500);
-  }
-  function backWithLoad(back) {              // la flèche cliquée charge sur place, puis la carte s'efface et le choix revient
-    if (chooseBusy) return;
-    chooseBusy = true;
-    if (back) { back.classList.add('busy'); back.disabled = true; }
-    setTimeout(function () {
-      if (back) { back.classList.remove('busy'); back.disabled = false; }
-      fadeOut($('cards'), 200, function () {
-        chooseBusy = false;
-        showChooser();
-      });
-    }, 500);
-  }
-  $('choose-create').addEventListener('click', function () { chooseWithLoad('create'); });
-  $('choose-join').addEventListener('click', function () { chooseWithLoad('join'); });
-  backBtns().forEach(function (b) { b.addEventListener('click', function () { backWithLoad(b); }); });
   try { $('fixed-code').checked = localStorage.getItem('a2g-fixed') === '1'; } catch (e) {}
   syncFixedUi();
   $('fixed-code').addEventListener('change', syncFixedUi);
