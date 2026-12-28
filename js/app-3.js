@@ -2480,11 +2480,24 @@
         });
         updateStatus();
         welcome(c, d);
+        if (isHost && linkTok) { try { c.send({ t: 'link', s: linkTok }); } catch (e) {} setTimeout(function () { keep(true); }, 500); }
         if (isHost && window.a2gFolio && window.a2gFolio.joined) window.a2gFolio.joined(c);   // Lecture : invite l'arrivant si la lecture est déjà ouverte
         break;
       case 'ping': try { c.send({ t: 'pong' }); } catch (e) {} break;
       case 'pong': break;
       case 'bye': dropConn(c); break;
+      case 'link':
+        if (!isHost && /^[A-Za-z0-9]{12}$/.test(d.s)) { linkTok = d.s; showRoomUrl(); saveSession(); }
+        break;
+      case 'keep':
+        if (!isHost && d.s && d.s.tok === linkTok && validSnap(d.s, linkTok) && Array.isArray(d.order)) { succ = { snap: d.s, order: d.order.map(String) }; saveLocal(d.s); }
+        break;
+      case 'handover':
+        if (isHost) break;
+        c.replaced = true; dropConn(c, true);
+        lastTry = Date.now();
+        if (myRank() >= 0) planTakeOver(1200 + myRank() * 4000);
+        break;
       case 'closed': if (!isHost) closeRoom("L'hôte a fermé le salon.", false); break;
       case 'replaced':
         c.replaced = true;
@@ -2707,7 +2720,8 @@
     // invité : hôte injoignable depuis plus de 30 secondes => le salon se ferme
     if (!isHost && joinedOnce && !openConns().length) {
       if (!guestDownSince) guestDownSince = now;
-      else if (now - guestDownSince > 30000 && !closing) closeRoom(tr('m_host_gone'), false);
+      else if (now - guestDownSince > 9000 + Math.max(0, myRank()) * 6000 && canTakeOver()) { guestDownSince = now; takeOver(succ.snap, function () {}); }
+      else if (now - guestDownSince > 45000 && !closing && !takingOver) closeRoom(tr('m_host_gone'), false);
     } else guestDownSince = 0;
   }
   var guestDownSince = 0;
@@ -2726,8 +2740,10 @@
   function leave(e) {
     if (e && e.persisted) return;                          // page mise en cache (retour arrière) : on garde la connexion
     try { sessionStorage.removeItem('a2g-session'); } catch (x) {}
-    conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (x) {} });
+    if (isHost && linkTok && document.body.classList.contains('in-room') && !closing) handOver();
+    else if (!isHost) conns.slice().forEach(function (c) { try { c.send({ t: 'bye' }); } catch (x) {} });
     try { peer && peer.destroy(); } catch (x) {}
+    stopLink();
   }
   window.addEventListener('pagehide', leave);
 
@@ -2871,6 +2887,10 @@
         if (joinedOnce) {                                   // déjà entré dans la salle : on réessaie, sans renvoyer à l'accueil
           lastUnavail = Date.now();
         } else backHome(tr('m_no_room'));
+      }
+      else if (e.type === 'unavailable-id' && isHost && takingOver) {
+        try { peer.destroy(); } catch (x) {}
+        if (++takeTries < 5) setTimeout(function () { if (takingOver) claimRoom(); }, 1500); else stepDown();
       }
       else if (e.type === 'unavailable-id' && isHost) {
         // cet ID est déjà utilisé : ancienne session pas encore libérée, ou autre appareil. On réessaie, puis on en tire un autre.
@@ -4022,6 +4042,290 @@
     $('room-id').value = fmtId(lastJoinId());
     $('code').value = lastJoinCode();
     try { window.history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    linkTok = ''; revive = null; showHomeUrl();
+  }
+
+  /* ---------- la salle survit au départ de l'hôte ----------
+     1) l'hôte envoie aux invités une copie de la salle (gratuit, P2P) ;
+     2) chaque appareil la garde 30 minutes (localStorage) ;
+     3) si CLOUD_URL est rempli, l'hôte la dépose aussi, chiffrée, chez Cloudflare.
+     Cloudflare muet ou quota épuisé : la copie de l'appareil prend le relais. */
+  var CLOUD_URL = '';   // adresse du Worker « a2g-salles », ex. 'https://a2g-salles.moncompte.workers.dev'
+  var ROOM_TTL = 30 * 60 * 1000;
+  var succ = { order: [], snap: null }, revive = null, takingOver = false, takeTries = 0, takeT = null, takeDone = null;
+  var SURV = {
+    en: { host: 'You are now the host of this room.', back: 'This room was reopened from its saved copy.', file: 'Choose the same file again to resume: ' },
+    fr: { host: 'Vous êtes maintenant l’hôte de la salle.', back: 'La salle a été rouverte depuis sa copie enregistrée.', file: 'Choisissez à nouveau le même fichier pour reprendre : ' },
+    ar: { host: 'أنت الآن مضيف الغرفة.', back: 'أعيد فتح الغرفة من النسخة المحفوظة.', file: 'اختر الملف نفسه من جديد للمتابعة: ' }
+  };
+  function survTxt(k) { return (SURV[curLang] || SURV.en)[k]; }
+  var fileResume = null;
+  video.addEventListener('loadedmetadata', function () {
+    if (fileResume && localFile && localFile.name === fileResume.name) { video.currentTime = fileResume.t; fileResume = null; }
+  });
+
+  function mediaNow() {
+    if (yt.active) return { k: 'yt', id: yt.id, t: ytCur(), p: ytPlaying(), a: !!yt.audio };
+    if (embedSrc) return { k: 'embed', src: embedSrc, label: embedLabel };
+    if (hasVideo) return { k: 'file', name: $('fname').textContent, t: video.currentTime, p: !video.paused };
+    return fileResume ? { k: 'file', name: fileResume.name, t: fileResume.t, p: false } : null;
+  }
+  function takeSnapshot() {
+    return {
+      v: 1, at: Date.now(), id: roomId, code: roomCode, tok: linkTok, cfg: roomCfg, media: mediaNow(),
+      queue: queue.filter(function (f) { return f.isLink; }).map(function (f) { return f.url; }).slice(0, 30),
+      msgs: history.filter(function (m) { return m.text; }).slice(-100).map(function (m) { return { mid: m.mid, name: m.name, text: m.text, cid: m.cid, ts: m.ts, color: m.color }; })
+    };
+  }
+  function validSnap(x, tok) {
+    return !!(x && x.v === 1 && x.tok === tok && /^[1-9][0-9]{8}$/.test(x.id) && /^[A-Z0-9]{6}$/.test(x.code) && Array.isArray(x.msgs) && Array.isArray(x.queue) && Date.now() - x.at < 24 * 3600000);
+  }
+  // copie sur l'appareil, effacée après 30 minutes
+  var LS_ROOM = 'a2g-room-';
+  function saveLocal(x) { try { localStorage.setItem(LS_ROOM + x.tok, JSON.stringify({ at: Date.now(), s: x })); } catch (e) {} }
+  function loadLocal(tok) {
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf(LS_ROOM) !== 0) return;
+        var o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (!o || Date.now() - o.at > ROOM_TTL) localStorage.removeItem(k);
+      });
+      var r = JSON.parse(localStorage.getItem(LS_ROOM + tok) || 'null');
+      return r && validSnap(r.s, tok) ? { s: r.s, savedAt: r.at } : null;
+    } catch (e) { return null; }
+  }
+
+  /* ---- Cloudflare (facultatif) ---- */
+  function shaBuf(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); }
+  function cloudName(tok) { return shaBuf('a2g-d:' + tok).then(function (b) { return Array.from(new Uint8Array(b), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }); }
+  function cloudKey(tok) { return shaBuf('a2g-k:' + tok).then(function (b) { return crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['encrypt', 'decrypt']); }); }
+  function seal(x) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return cloudKey(x.tok).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify(x))); }).then(function (c) {
+      var a = new Uint8Array(12 + c.byteLength), t = ''; a.set(iv); a.set(new Uint8Array(c), 12);
+      for (var i = 0; i < a.length; i += 8192) t += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+      return btoa(t);
+    });
+  }
+  function unseal(t, tok) {
+    var a = Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); });
+    return cloudKey(tok).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.subarray(0, 12) }, k, a.subarray(12)); }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+  }
+  function cloudGet(tok) {
+    if (!CLOUD_URL) return Promise.resolve(null);
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 5000);
+    return cloudName(tok).then(function (n) { return fetch(CLOUD_URL + '/r/' + n, { signal: ctl.signal }); })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.d) return null;
+        return unseal(j.d, tok).then(function (x) {
+          if (!validSnap(x, tok)) return null;
+          // vidéo en lecture au moment où tout le monde est parti : on ajoute le temps écoulé jusqu'au départ
+          if (x.media && x.media.p && j.closedAt > j.savedAt) x.media.t += (j.closedAt - j.savedAt) / 1000;
+          return { s: x, savedAt: j.closedAt || j.savedAt };
+        });
+      })
+      .catch(function () { return null; })
+      .then(function (v) { clearTimeout(tm); return v; });
+  }
+  var cloud = { ws: null, tok: '', pending: '', retryAt: 0 };
+  function cloudClose() { var w = cloud.ws; cloud.ws = null; cloud.pending = ''; if (w) { try { w.close(); } catch (e) {} } }
+  function cloudFlush() {
+    var w = cloud.ws;
+    if (w && w.readyState === 1 && cloud.pending) { try { w.send(cloud.pending); cloud.pending = ''; } catch (e) {} }
+  }
+  function cloudSend(x) {
+    if (!CLOUD_URL || !window.crypto || !crypto.subtle) return;
+    seal(x).then(function (data) {
+      if (!isHost || x.tok !== linkTok || data.length > 250000) return;
+      if (cloud.tok !== x.tok) { cloudClose(); cloud.tok = x.tok; }
+      cloud.pending = data;
+      if (cloud.ws && cloud.ws.readyState < 2) return cloudFlush();
+      if (Date.now() < cloud.retryAt) return;
+      cloud.retryAt = Date.now() + 60000;            // serveur muet ou quota épuisé : on n'insiste pas, la copie locale suffit
+      return cloudName(x.tok).then(function (n) {
+        var w = cloud.ws = new WebSocket(CLOUD_URL.replace(/^http/, 'ws') + '/r/' + n);
+        w.onopen = cloudFlush;
+        w.onclose = w.onerror = function () { if (cloud.ws === w) { cloud.ws = null; lastCloudSig = ''; } };
+      });
+    }).catch(function () {});
+  }
+
+  /* ---- copies régulières ---- */
+  var lastPeerSig = '', lastPeerAt = 0, lastCloudSig = '', lastCloudAt = 0, lastMedia = null;
+  // ce qui a changé, sans compter la position qui avance toute seule (un saut, lui, compte)
+  function snapSig(x) {
+    var m = x.media, jump = '';
+    if (m && typeof m.t === 'number') {
+      if (lastMedia) { var exp = lastMedia.t + (lastMedia.p ? (x.at - lastMedia.at) / 1000 : 0); if (Math.abs(m.t - exp) > 4) lastMedia = null; }
+      if (!lastMedia) lastMedia = { t: m.t, p: m.p, at: x.at, n: (snapSig.n = (snapSig.n || 0) + 1) };
+      lastMedia.t = m.t; lastMedia.p = m.p; lastMedia.at = x.at; jump = lastMedia.n;
+    }
+    return JSON.stringify([x.cfg, x.queue, x.msgs, m && [m.k, m.id, m.src, m.name, m.p], jump]);
+  }
+  function guestOrder() { return openConns().filter(function (c) { return !c.pending && c.cid; }).map(function (c) { return c.cid; }); }
+  function keep(force) {
+    if (!isHost || !linkTok || !document.body.classList.contains('in-room') || closing) return;
+    var x = takeSnapshot(), sig = snapSig(x), now = Date.now(), order = guestOrder(), psig = sig + order.join();
+    if (force || psig !== lastPeerSig || now - lastPeerAt > 30000) {
+      lastPeerSig = psig; lastPeerAt = now;
+      saveLocal(x);
+      broadcast({ t: 'keep', s: x, order: order });
+    }
+    // Cloudflare : au plus un envoi toutes les 10 s, et seulement s'il y a du nouveau
+    if (force || (sig !== lastCloudSig && now - lastCloudAt >= 10000)) { lastCloudSig = sig; lastCloudAt = now; cloudSend(x); }
+  }
+  setInterval(function () { keep(false); }, 3000);
+  setInterval(function () { if (!isHost && succ.snap && succ.snap.tok === linkTok && document.body.classList.contains('in-room') && openConns().length) saveLocal(succ.snap); }, 30000);
+  // départ de l'hôte : dernière copie, puis on passe la main
+  function handOver() {
+    var x = takeSnapshot();
+    saveLocal(x);
+    broadcast({ t: 'keep', s: x, order: guestOrder() });
+    broadcast({ t: 'handover' });
+    cloudSend(x);
+  }
+
+  /* ---- devenir l'hôte ---- */
+  function myRank() { return succ.order.indexOf(myCid); }
+  function canTakeOver() { return !isHost && !takingOver && !closing && !noReconnect && succ.snap && succ.snap.tok === linkTok && myRank() >= 0 && navigator.onLine !== false; }
+  function planTakeOver(ms) {
+    clearTimeout(takeT);
+    takeT = setTimeout(function () { if (canTakeOver() && !openConns().length) takeOver(succ.snap, function () {}); }, ms);
+  }
+  function claimRoom() {
+    startPeer(peerId(roomId), function () {
+      if (!takingOver) return;
+      takingOver = false; setBusy(false);
+      var done = takeDone; takeDone = null;
+      if (done) done();
+    });
+  }
+  function takeOver(x, then) {
+    takingOver = true; takeTries = 0; clearTimeout(takeT);
+    conns.slice().forEach(function (c) { c.replaced = true; dropConn(c, true); });
+    try { peer && peer.destroy(); } catch (e) {}
+    conns = []; peer = null;
+    isHost = true; roomId = x.id; roomCode = x.code; linkTok = x.tok; devTries = 0; joinTry++;
+    takeDone = function () { then(); becomeHost(x); };
+    claimRoom();
+  }
+  // la place d'hôte est déjà prise (quelqu'un a été plus rapide, ou l'hôte est toujours là) : on entre en invité
+  function stepDown() {
+    takingOver = false; takeDone = null; isHost = false; setBusy(false);
+    try { peer && peer.destroy(); } catch (e) {}
+    peer = null;
+    joinRoom(roomId, roomCode);
+  }
+  function becomeHost(x) {
+    var shown = Object.keys(seenMids).length;
+    history = x.msgs.slice(-100).filter(function (m) { return m && typeof m.text === 'string'; });
+    history.forEach(function (m) {
+      if (!shown) addMsg(String(m.name || '').slice(0, 20), m.text.slice(0, 500), m.cid === myCid ? 'me' : '', m.ts, m.color);
+      if (m.mid) seenMids[m.mid] = 1;
+    });
+    applyCfgUI();
+    roomCfg = sanitizeCfg(x.cfg); roomCfg.approve = false; cfgChanged();
+    queue = x.queue.map(linkEntry).filter(Boolean); renderQueue();
+    $('btn-queue').hidden = true;
+    if (yt.active) yt.source = true;
+    hadGuest = true; guestDownSince = 0; succ = { order: [], snap: null };
+    startLink(); showRoomUrl(); saveSession(); updateStatus(); barSync();
+    addMsg('', survTxt('host'), 'sys');
+    setTimeout(function () { keep(true); }, 1000);
+  }
+
+  /* ---- rouvrir une salle où il n'y a plus personne ---- */
+  function findRoom(t) {
+    var local = loadLocal(t);
+    return cloudGet(t).then(function (c) { return c && (!local || c.savedAt >= local.savedAt - 15000) ? c.s : local && local.s; });
+  }
+  function reviveRoom() {
+    var x = revive; revive = null;
+    inviteMode = false; roomMode = savedMode();
+    takeOver(x, function () {
+      enterRoom();
+      addMsg('', survTxt('back'), 'sys');
+      var m = x.media;
+      if (!m) return;
+      if (m.k === 'yt') startYT(m.id, m.t, true, { playing: false, time: +m.t || 0 }, !!m.a);
+      else if (m.k === 'embed') startEmbed(String(m.src), String(m.label).slice(0, 20), true);
+      else if (m.k === 'file') { fileResume = { name: String(m.name), t: +m.t || 0 }; addMsg('', survTxt('file') + m.name, 'sys'); }
+    });
+  }
+
+  /* ---------- lien par session : room.html#jeton ----------
+     Un jeton aléatoire est tiré à chaque salle. L'hôte ouvre une seconde adresse PeerJS nommée d'après ce jeton,
+     qui répond uniquement { id, code }. Salle fermée = adresse disparue = lien mort. */
+  var linkTok = '', linkPeer = null;
+  var IN_APP = location.hostname === 'appassets.androidplatform.net';
+  function newLinkTok() {
+    var a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = new Uint8Array(12), t = '';
+    crypto.getRandomValues(r);
+    for (var i = 0; i < r.length; i++) t += a[r[i] % a.length];
+    return t;
+  }
+  function hashTok() { var m = /^#([A-Za-z0-9]{12})$/.exec(location.hash || ''); return m ? m[1] : ''; }
+  function pageUrl(name) { return new URL(name, location.href.split('#')[0].split('?')[0]).href; }
+  function linkPeerId(t) { return PREFIX + 's-' + t; }
+  function roomUrl() { return pageUrl('room.html') + (linkTok ? '#' + linkTok : ''); }
+  // adresse affichée dans la salle
+  function showRoomUrl() { if (!IN_APP && roomPushed) { try { window.history.replaceState(window.history.state, '', roomUrl()); } catch (e) {} } }
+  // adresse affichée hors de la salle
+  function showHomeUrl() {
+    if (IN_APP || !/\/room(\.html)?$/.test(location.pathname)) return;
+    try { window.history.replaceState(null, '', pageUrl('app.html')); } catch (e) {}
+  }
+  function stopLink() { var p = linkPeer; linkPeer = null; if (p) { try { p.destroy(); } catch (e) {} } }
+  function startLink() {
+    stopLink();
+    if (!isHost || IN_APP || typeof Peer === 'undefined') return;
+    var p = linkPeer = new Peer(linkPeerId(linkTok), PEER_OPTS);
+    p.on('connection', function (c) {
+      c.on('open', function () {
+        try { c.send({ id: roomId, code: roomCode }); } catch (e) {}
+        setTimeout(function () { try { c.close(); } catch (e) {} }, 5000);
+      });
+    });
+    p.on('disconnected', function () { if (linkPeer === p) { try { p.reconnect(); } catch (e) {} } });
+    p.on('error', function (e) {
+      // adresse encore occupée ou serveur momentanément injoignable : nouvel essai
+      if (linkPeer === p && (e.type === 'unavailable-id' || p.destroyed)) setTimeout(function () { if (linkPeer === p) startLink(); }, 3000);
+    });
+  }
+  // invité : demande à l'hôte l'ID et le code correspondant au jeton. done(réponse) ; réponse = false (salle fermée) ou null (pas de réponse)
+  function resolveLink(t, done, viaRelay) {
+    var probe = null, over = false, tmr;
+    function finish(v) {
+      if (over) return; over = true; clearTimeout(tmr);
+      try { probe && probe.destroy(); } catch (e) {}
+      if (v === null && !viaRelay) return resolveLink(t, done, true);   // liaison directe bloquée : second essai par le relais
+      done(v);
+    }
+    tmr = setTimeout(function () { finish(null); }, 10000);
+    ICE_READY.then(function () { return ensurePeer(); }).then(function () {
+      if (over) return;
+      probe = new Peer(Object.assign({}, PEER_OPTS, { config: Object.assign({}, PEER_OPTS.config, { iceTransportPolicy: viaRelay ? 'relay' : 'all' }) }));
+      probe.on('error', function (e) { finish(e && e.type === 'peer-unavailable' ? false : null); });
+      probe.on('open', function () {
+        var c = probe.connect(linkPeerId(t), { reliable: true });
+        c.on('data', function (d) { finish(d && /^[1-9][0-9]{8}$/.test(d.id) && /^[A-Z0-9]{6}$/.test(d.code) ? d : null); });
+      });
+    }).catch(function () { finish(null); });
+  }
+  function openLink(t) {
+    var el = $('home-error');
+    el.textContent = tr('btn_loading', 'Chargement…');
+    resolveLink(t, function (r) {
+      if (document.body.classList.contains('in-room') || hashTok() !== t) return;
+      if (r) { el.textContent = ''; linkTok = t; revive = null; enterInviteMode(r.id, r.code); return; }
+      if (r === null) { el.textContent = tr('m_server_slow'); return; }
+      findRoom(t).then(function (x) {
+        if (document.body.classList.contains('in-room') || hashTok() !== t) return;
+        if (!x) { el.textContent = tr('m_no_room'); return; }
+        el.textContent = ''; linkTok = t; revive = x; enterInviteMode(x.id, x.code);
+      });
+    });
   }
 
   /* ---------- salle ---------- */
@@ -4030,6 +4334,7 @@
     setNameHidden(false);
     if (window.a2gFolio) window.a2gFolio.reset();
     enterTok++;                                          // annule une entrée encore en attente (code refusé)
+    stopLink(); linkTok = ''; showHomeUrl();
     setBusy(false);
     try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     holdScreen(false);
@@ -4048,7 +4353,13 @@
     if (!isHost) { try { saveHistory(roomId, roomCode); } catch (e) {} }   // seulement les salles rejointes, pas celles que l'on crée
     holdScreen(true);
     // flèche « retour » du navigateur : dans la salle, elle fait la même chose que « Quitter » (retour à l'accueil)
-    try { if (!roomPushed) { window.history.pushState({ a2gRoom: 1 }, ''); roomPushed = true; } } catch (e) {}
+    try {
+      if (!roomPushed) {
+        if (!IN_APP) window.history.replaceState(null, '', pageUrl('app.html'));   // « retour » revient à l'accueil
+        window.history.pushState({ a2gRoom: 1 }, '', IN_APP ? '' : roomUrl()); roomPushed = true;
+      }
+    } catch (e) {}
+    if (isHost) startLink();
     $('btn-queue').hidden = true;    // la file se trouve maintenant dans le lecteur
     if (!isHost) { queue = []; $('qpanel').hidden = true; } else renderQueue();
     $('home').hidden = true; $('room').hidden = false;
@@ -4062,8 +4373,8 @@
   /* invité : ID et code aussi dans le chat, avec les mêmes boutons de copie que pour l'hôte */
   /* lien d'invitation : même adresse que le bouton « Copier le lien » (rien dans l'appli Android, où l'adresse interne n'est pas partageable) */
   function inviteLink() {
-    if (location.hostname === 'appassets.androidplatform.net' || !roomId) return '';
-    return location.href.split('#')[0] + '#' + roomId + '-' + roomCode;
+    if (IN_APP || !roomId) return '';
+    return linkTok ? roomUrl() : pageUrl('app.html') + '#' + roomId + '-' + roomCode;
   }
   function infoRows(T) {
     T = T || {};
@@ -4166,7 +4477,7 @@
   }
   /* ---------- session : le salon reste ouvert après actualisation ---------- */
   function saveSession() {
-    try { sessionStorage.setItem('a2g-session', JSON.stringify({ host: isHost, id: roomId, code: roomCode, name: myName })); } catch (e) {}
+    try { sessionStorage.setItem('a2g-session', JSON.stringify({ host: isHost, id: roomId, code: roomCode, name: myName, s: linkTok })); } catch (e) {}
   }
   function readSession() {
     try { localStorage.removeItem('a2g-session'); } catch (e) {}   // ancienne version : ne doit plus rouvrir une salle
@@ -4177,6 +4488,7 @@
   }
   function restoreSession(x) {
     myName = x.name || 'Moi';
+    linkTok = /^[A-Za-z0-9]{12}$/.test(x.s) ? x.s : (x.host ? newLinkTok() : '');
     $('name').value = myName;
     if (x.host) {                                  // hôte : on reprend le même ID et le même code
       isHost = true; roomMode = savedMode(); roomId = x.id; roomCode = x.code; devTries = 0;
@@ -4228,6 +4540,7 @@
     roomCode = typed;
     if (fixed) saveCode(roomCode);
     roomId = myDev;
+    linkTok = newLinkTok();
     openHost();
   }
   // même Wi-Fi : la liaison directe peut être bloquée par le routeur. Si la connexion ne s'ouvre pas,
@@ -4549,7 +4862,8 @@
     setNameHidden(true);
     $('room-id').value = fmtId(id); $('code').value = code;
     lastAttempt = { mode: 'join', name: n, id: id, code: code };
-    myName = n; setBusy(true, 'join'); joinRoom(id, code);
+    myName = n; setBusy(true, 'join');
+    if (revive && revive.id === id && revive.code === code) reviveRoom(); else { revive = null; joinRoom(id, code); }
   });
   $('invite-own').addEventListener('click', exitInviteMode);
   // « Réessayer » : après un échec de connexion, relance avec le pseudo et le code déjà saisis
@@ -4834,7 +5148,7 @@
   $('btn-copy').addEventListener('click', function () {
     // dans l'application Android, l'adresse interne n'est pas partageable : on copie seulement le code
     var inApp = location.hostname === 'appassets.androidplatform.net';
-    var link = inApp ? fmtId(roomId) + ' ' + roomCode : location.href.split('#')[0] + '#' + roomId + '-' + roomCode, btn = $('btn-copy');
+    var link = inApp ? fmtId(roomId) + ' ' + roomCode : inviteLink(), btn = $('btn-copy');
     function ok(t) { btn.textContent = t; setTimeout(function () { btn.textContent = tr('r_copy'); }, 1800); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { ok(inApp ? tr('u_code_copied') : tr('u_link_copied')); }, function () { ok('ID ' + fmtId(roomId) + ' · code ' + roomCode); });
     else ok('ID ' + fmtId(roomId) + ' · code ' + roomCode);
@@ -4845,8 +5159,9 @@
     endScreenTracks();
     setTimeout(updateScreenBtn, 0);
     if (closing) return;
+    if (notify && isHost && linkTok) handOver();
     closing = true;
-    if (notify) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
+    if (notify && !(isHost && linkTok)) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
     try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     try { if (msg) sessionStorage.setItem('a2g-notice', msg); } catch (e) {}
     if (notify) {
@@ -4856,7 +5171,7 @@
       try { video.removeAttribute('src'); video.load(); } catch (e) {}
       document.body.classList.add('leaving'); $('leave-screen').hidden = false;
     }
-    setTimeout(function () { location.replace(leaveTo || (location.pathname + location.search)); }, notify ? 1100 : 0);
+    setTimeout(function () { stopLink(); location.replace(leaveTo || (pageUrl('app.html') + location.search)); }, notify ? 1100 : 0);
   }
   // Quitter : demande d'abord confirmation ; le logo ramène à l'accueil avec la même confirmation
   var leaveTo = null;
@@ -6068,21 +6383,27 @@
   // le thème enregistré sur le compte est appliqué dès la connexion (sur n'importe quel appareil)
   // fond d'écran changé : enregistré automatiquement sur le compte (si connecté), un instant après le dernier changement
   var wpTimer = null;
-  window.addEventListener('a2g-wallpaper-changed', function () {
-    if (!window.a2gAuth || !acctUser) return;
+  function pushAccountTheme() {
     clearTimeout(wpTimer);
     wpTimer = setTimeout(function () {
+      if (!window.a2gAuth || !acctUser) return;
       var raw = null, wpd = null;
       try { raw = localStorage.getItem('samaraf-theme'); wpd = localStorage.getItem('samaraf-wp'); } catch (e) {}
       window.a2gAuth.saveTheme(raw || '{}', wpd || '').then(function (r) {
         if (r && r.wallpaperSkipped) { var m = $('t-msg'); if (m) m.textContent = tr('wp_skip'); }
       }, function () {});
     }, 800);
-  });
+  }
+  window.addEventListener('a2g-wallpaper-changed', pushAccountTheme);
+  window.addEventListener('a2g-theme-changed', pushAccountTheme);
+  function themeTs(json) { try { return +JSON.parse(json).ts || 0; } catch (e) { return 0; } }
   window.addEventListener('a2g-user', function (e) {
     var d = e.detail || {}, t = d.theme, w = d.wallpaper, changed = false;
     try {
-      if (t && t !== '{}' && localStorage.getItem('samaraf-theme') !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
+      var local = localStorage.getItem('samaraf-theme'), mine = +localStorage.getItem('samaraf-theme-ts') || 0;
+      // mon choix sur cet appareil est plus récent que celui du compte : on le garde et on met le compte à jour
+      if (d.uid && local && mine && themeTs(local) === mine && mine > themeTs(t)) { pushAccountTheme(); return; }
+      if (t && t !== '{}' && local !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
       if (w && localStorage.getItem('samaraf-wp') !== w) { localStorage.setItem('samaraf-wp', w); changed = true; }   // fond d'écran du compte
     } catch (err) {}
     if (changed && window.__theme) window.__theme.reload();
@@ -6350,7 +6671,7 @@
     if (!names.length) names = [myName || '…'];
     $('rm-n').textContent = String(names.length);
     var lv = $('rm-live'), dt = $('dot'); if (lv) lv.classList.toggle('on', !!dt && dt.classList.contains('ok'));
-    var sig = [curLang, isHost ? 1 : 0, roomId, roomCode, myName, names.join('\u0001')].join('|');
+    var sig = [curLang, isHost ? 1 : 0, roomId, roomCode, linkTok, myName, names.join('\u0001')].join('|');
     if (sig === rmSig && !force) return;
     rmSig = sig; box.textContent = '';
     // ID et code de la salle : visibles par l'hôte ET par les invités, en haut de l'onglet Personnes
@@ -6403,13 +6724,17 @@
   // lien d'invitation collé dans un onglet où le site est déjà ouvert : seul le « #... » change, la page ne se recharge pas
   window.addEventListener('hashchange', function () {
     var m = /^#(\d{9})-([A-Z0-9]{6})$/.exec((location.hash || '').toUpperCase());
+    if (hashTok() && !document.body.classList.contains('in-room')) { if ($('intro-box') && !$('intro-box').hidden) $('how-back').click(); openLink(hashTok()); return; }
     if (!m || document.body.classList.contains('in-room')) return;
     if ($('intro-box') && !$('intro-box').hidden) $('how-back').click();
     enterInviteMode(m[1], m[2]);
   });
+  var tok = hashTok();
   if (hm) enterInviteMode(hm[1], hm[2]);
-  else if (sess) restoreSession(sess);
+  else if (sess && (!tok || sess.s === tok)) restoreSession(sess);
+  else if (tok) openLink(tok);
   else {
+    showHomeUrl();
     var jq = ''; try { jq = new URLSearchParams(location.search).get('join') || ''; } catch (e) {}
     if (/^[1-9][0-9]{8}$/.test(jq)) { $('room-id').value = fmtId(jq); $('home-error').textContent = ''; $('code').value = ''; $('code').focus(); }   // lien depuis « Mon profil » : ID prérempli, le code reste à saisir
     else { $('room-id').value = fmtId(lastJoinId()); $('code').value = lastJoinCode(); }

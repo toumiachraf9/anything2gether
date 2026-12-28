@@ -7,6 +7,7 @@ en synchronisation, entre plusieurs appareils (connexion pair à pair WebRTC via
 
 - `index.html` : page de présentation
 - `app.html` : l'application
+- `room.html` : adresse de la salle ; copie générée par `stamp-versions.py`, à relancer après toute modification de `app.html`
 - `profile.html` : profil du compte
 - `spotify-callback.html` : retour de connexion Spotify
 - `js/` : code de l'application ; `quiz-banks.js` charge les questions du quiz à la demande

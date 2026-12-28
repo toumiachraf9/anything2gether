@@ -16,3 +16,10 @@ for page in ['app.html', 'login.html', 'index.html', 'profile.html'] + [str(p.re
         return name + '?v=' + hashlib.md5(t.read_bytes()).hexdigest()[:8]
     n = pat.sub(sub, s)
     if n != s: f.write_text(n, encoding='utf-8'); print('mis à jour :', page)
+
+# room.html (page de la salle) : copie générée de app.html — ne pas la modifier à la main
+src = (root / 'app.html').read_text(encoding='utf-8')
+room = src.replace('<head>', '<head>\n<!-- Fichier généré par stamp-versions.py à partir de app.html -->\n<meta name="robots" content="noindex">', 1)
+out = root / 'room.html'
+if not out.exists() or out.read_text(encoding='utf-8') != room:
+    out.write_text(room, encoding='utf-8'); print('mis à jour : room.html')

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
 <link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/app.html">
@@ -47,11 +47,11 @@
   /* Disposition : l'écran entier est utilisé sans défilement (vidéo + chat). Le fichier est transféré en P2P et lisible pendant la réception. */
   :root {
     --bg: #12111a;
-    --pa: .8;
+    --pa: .5;
     --panel: rgba(27, 25, 38, var(--pa));
     --panel-2: rgba(36, 33, 47, calc(var(--pa) + .1));
     --bg-grad: linear-gradient(160deg, #12111a, #1f1a33, #33203a);
-    --dim: 0;
+    --dim: .2;
     --line: #342f44;
     --fg: #efecf6;
     --muted: #aaa4be;
@@ -85,6 +85,11 @@
   /* le volet et la langue restent invisibles (place réservée) tant que le script n'est pas prêt ; secours après 15 s */
   #home:not(.tabs-ready) #cards, #home:not(.tabs-ready) #lang-sel { visibility: hidden; animation: a2g-pret 0s linear 15s forwards !important; }
   @keyframes a2g-pret { to { visibility: visible; } }
+  /* salle : un long lien d'invitation ne doit jamais élargir le chat au-delà de l'écran */
+  html body #layout > .chat { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  html body .chat .rm-tabs, html body .chat #pane-chat, html body .chat #msgs, html body .chat #send { min-width: 0; max-width: 100%; }
+  html body .chat .rm-info { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+  html body .chat .msg.sys { min-width: 0; max-width: 100%; }
   html.i18n-wait #home { visibility: hidden; }   /* évite le flash de l'anglais avant la traduction (retiré par js/i18n-early.js) */
 
   /* ---------- accueil ---------- */
@@ -696,6 +701,8 @@
   #home-retry { justify-self: center; width: auto; min-width: 0; max-width: 100%; padding: 6px 16px; font-size: 13px; }
   #home-error.is-wait:not(:empty) { color: inherit; background: rgba(138, 180, 248, .12); border-color: rgba(138, 180, 248, .35); }
   @keyframes errPop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+  /* ambiance classique en tons neutres (gris) : déclarée ici, avant l'affichage des images */
+  html body .bgl .amb { filter: grayscale(1) brightness(.95); }
   .bgl .dim { position: absolute; inset: 0; background: #000; opacity: var(--dim); }
   #home, #room { position: relative; z-index: 1; }
   .topbar, .filebar, .sizebar, .chat, .card, .invite { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -759,6 +766,14 @@
   .tpresets { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
   .tpreset { height: 56px; border-radius: 10px; border: 2px solid transparent; color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75); display: flex; align-items: flex-end; padding: 6px 8px; text-align: left; }
   .tpreset.on { border-color: #fff; }
+  .tambs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .tambs button { padding: 0; overflow: hidden; border-radius: 10px; border: 2px solid var(--line); background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .tambs button.on { border-color: var(--accent); }
+  .tambs button:disabled { opacity: .5; cursor: default; }
+  .tambs img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .tambs span { display: block; padding: 5px 4px; }
+  html body .bgl .amb.color { filter: none; }
+  html body .bgl .amb.on.color { opacity: .8; }
   .tcolors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .tcolors label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
   input[type="color"] { width: 100%; height: 42px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
@@ -1942,6 +1957,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
     <aside class="ad-slot" id="ad-slot" hidden aria-label="Publicité"><span class="ad-label">Publicité</span><div class="ad-box" id="ad-box"></div></aside>
     <p class="error" id="home-error" role="alert"></p>
   </div>
+  <button type="button" id="how-btn" hidden aria-controls="intro-box" aria-expanded="false"></button><!-- ouvre la vidéo : utilisé par « ici » et par le menu ☰ -->
   <div class="intro-box" id="intro-box" hidden>
       <button class="btn small how-back" id="how-back" type="button" data-i18n-aria="how_back" data-i18n-title="how_back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
       <div class="vp promo-vp is-paused loaded show" id="promo-vp">
@@ -2318,6 +2334,12 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
       <div class="tsec">
         <h4 data-i18n="h_amb">Animated background</h4>
         <label class="tchk" for="t-amb"><input type="checkbox" id="t-amb"> <span data-i18n="h_amb">Animated background</span></label>
+        <div class="tambs" id="t-ambs">
+          <button type="button" data-amb="classic" aria-pressed="false"><img src="assets/ambiance/amb-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_classic">Classic</span></button>
+          <button type="button" data-amb="space" aria-pressed="false"><img src="assets/ambiance/space-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_space">Space</span></button>
+          <button type="button" data-amb="nature" aria-pressed="false"><img src="assets/ambiance/nature-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_nature">Nature</span></button>
+          <button type="button" data-amb="ocean" aria-pressed="false"><img src="assets/ambiance/ocean-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_ocean">Ocean</span></button>
+        </div>
         <p class="tmsg" data-i18n="h_amb_note">Images slowly drifting in the background. They replace your custom image while turned on.</p>
       </div>
       <div class="tsec">
@@ -2347,7 +2369,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   </div>
 </div>
 <script src="js/i18n-early.js"></script>
-<script src="js/app-1.js"></script>
+<script src="js/app-1.js?v=6b59afd6"></script>
 
 <script src="js/devpanel.js?v=a380c1eb"></script>
 <script src="js/app-2.js?v=99b16a1c"></script>
@@ -2356,8 +2378,8 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
 <script src="js/wheel.js?v=ac0f65f9"></script>
 <script src="js/games.js?v=64e8448e"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=7ea4ab66"></script>
-<script src="js/settings-drawer.js?v=efe3b702"></script>
+<script src="js/app-3.js?v=e8c9284b"></script>
+<script src="js/settings-drawer.js?v=b0770e9d"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
@@ -2699,6 +2721,9 @@ html body #home #cards > .card > button.choose-back:active { opacity: .45; trans
 /* cadre « halo » du volet */
 html body #home #cards > .card:not([hidden]) { position: relative; }
 html body #home #cards > .card:not([hidden])::before { content: "" !important; display: block !important; position: absolute; inset: 2px -8px -10px; margin: 0; border-radius: 22px; pointer-events: none; background: none; border: 1px solid rgba(255, 255, 255, .07); box-shadow: none; }
+/* le curseur « Opacité des panneaux » règle le fond de la carte des volets */
+html body #home #cards > .card:not([hidden]) { position: relative; isolation: isolate; }
+html body #home #cards > .card:not([hidden])::before { z-index: -1; background: var(--panel); }
 /* plus de contours rouges */
 html body #home #cards .devid.devid.devid { border-color: var(--line) !important; }
 html body #home .hm-scr, html body #home .hm-scr:hover, html body #home .hm-scr:focus-visible { border-color: var(--line); }
@@ -2725,8 +2750,6 @@ html body #home #cards > .card > .ptabs button { min-height: 40px; height: 40px;
 @media (max-width: 300px) { html body #home #cards > .card > .ptabs button { font-size: 10px !important; padding-inline: 0; letter-spacing: -.01em; } }
 /* lien Retour : chargement de 0,4 s */
 html body #home #cards > .card > button.choose-back.choose-back.wait::after { content: "" !important; display: block; box-sizing: border-box; width: 14px; height: 14px; margin: 1px 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spinLoop .6s linear infinite !important; }
-/* ambiance animée en tons neutres (gris) */
-html body .bgl .amb { filter: grayscale(1) brightness(.95); }
 </style>
 <script src="js/desk-fit.js" defer></script>
 <script src="js/namefield-adaptive.js?v=412d4331"></script>
