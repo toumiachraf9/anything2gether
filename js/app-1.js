@@ -97,7 +97,11 @@
     if (lk) say("Le thème est choisi par l'hôte de la salle.");
   }
   // changement fait par moi : date mise à jour, puis envoyé à l'ami (regroupé pour ne pas inonder le canal pendant un glissement de curseur)
-  function commit() { if (locked()) return; theme.ts = Date.now(); apply(); save(); syncUI(); pushTheme(); }
+  function commit() {
+    if (locked()) return; theme.ts = Date.now(); apply(); save(); syncUI(); pushTheme();
+    try { localStorage.setItem('samaraf-theme-ts', String(theme.ts)); } catch (e) {}   // date de MON dernier choix
+    window.dispatchEvent(new Event('a2g-theme-changed'));
+  }
   function say(t) { $("t-msg").textContent = t; }
 
   /* ---------- fond d'écran : réduit pour le téléphone, puis enregistré ---------- */

@@ -6068,21 +6068,27 @@
   // le thème enregistré sur le compte est appliqué dès la connexion (sur n'importe quel appareil)
   // fond d'écran changé : enregistré automatiquement sur le compte (si connecté), un instant après le dernier changement
   var wpTimer = null;
-  window.addEventListener('a2g-wallpaper-changed', function () {
-    if (!window.a2gAuth || !acctUser) return;
+  function pushAccountTheme() {
     clearTimeout(wpTimer);
     wpTimer = setTimeout(function () {
+      if (!window.a2gAuth || !acctUser) return;
       var raw = null, wpd = null;
       try { raw = localStorage.getItem('samaraf-theme'); wpd = localStorage.getItem('samaraf-wp'); } catch (e) {}
       window.a2gAuth.saveTheme(raw || '{}', wpd || '').then(function (r) {
         if (r && r.wallpaperSkipped) { var m = $('t-msg'); if (m) m.textContent = tr('wp_skip'); }
       }, function () {});
     }, 800);
-  });
+  }
+  window.addEventListener('a2g-wallpaper-changed', pushAccountTheme);
+  window.addEventListener('a2g-theme-changed', pushAccountTheme);
+  function themeTs(json) { try { return +JSON.parse(json).ts || 0; } catch (e) { return 0; } }
   window.addEventListener('a2g-user', function (e) {
     var d = e.detail || {}, t = d.theme, w = d.wallpaper, changed = false;
     try {
-      if (t && t !== '{}' && localStorage.getItem('samaraf-theme') !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
+      var local = localStorage.getItem('samaraf-theme'), mine = +localStorage.getItem('samaraf-theme-ts') || 0;
+      // mon choix sur cet appareil est plus récent que celui du compte : on le garde et on met le compte à jour
+      if (d.uid && local && mine && themeTs(local) === mine && mine > themeTs(t)) { pushAccountTheme(); return; }
+      if (t && t !== '{}' && local !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
       if (w && localStorage.getItem('samaraf-wp') !== w) { localStorage.setItem('samaraf-wp', w); changed = true; }   // fond d'écran du compte
     } catch (err) {}
     if (changed && window.__theme) window.__theme.reload();
