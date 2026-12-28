@@ -4,7 +4,7 @@
       Pages HTML : réseau d'abord (toujours à jour), cache en secours. Autres fichiers du site : cache d'abord, mis à jour en arrière-plan.
       Les vidéos, les requêtes partielles et tout ce qui vient d'un autre site ne sont jamais mis en cache.
    Pour forcer un rechargement de tout le cache après une mise en ligne, changer CACHE ci-dessous. */
-var CACHE = 'a2g-shell-v12';
+var CACHE = 'a2g-shell-v14';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
