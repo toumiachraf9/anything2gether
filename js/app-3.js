@@ -4054,9 +4054,9 @@
   var ROOM_TTL = 30 * 60 * 1000;
   var succ = { order: [], snap: null }, revive = null, takingOver = false, takeTries = 0, takeT = null, takeDone = null;
   var SURV = {
-    en: { host: 'You are now the host of this room.', back: 'This room was reopened from its saved copy.', file: 'Choose the same file again to resume: ' },
-    fr: { host: 'Vous êtes maintenant l’hôte de la salle.', back: 'La salle a été rouverte depuis sa copie enregistrée.', file: 'Choisissez à nouveau le même fichier pour reprendre : ' },
-    ar: { host: 'أنت الآن مضيف الغرفة.', back: 'أعيد فتح الغرفة من النسخة المحفوظة.', file: 'اختر الملف نفسه من جديد للمتابعة: ' }
+    en: { file: 'Choose the same file again to resume: ' },
+    fr: { file: 'Choisissez à nouveau le même fichier pour reprendre : ' },
+    ar: { file: 'اختر الملف نفسه من جديد للمتابعة: ' }
   };
   function survTxt(k) { return (SURV[curLang] || SURV.en)[k]; }
   var fileResume = null;
@@ -4231,7 +4231,6 @@
     if (yt.active) yt.source = true;
     hadGuest = true; guestDownSince = 0; succ = { order: [], snap: null };
     startLink(); showRoomUrl(); saveSession(); updateStatus(); barSync();
-    addMsg('', survTxt('host'), 'sys');
     setTimeout(function () { keep(true); }, 1000);
   }
 
@@ -4245,7 +4244,6 @@
     inviteMode = false; roomMode = savedMode();
     takeOver(x, function () {
       enterRoom();
-      addMsg('', survTxt('back'), 'sys');
       var m = x.media;
       if (!m) return;
       if (m.k === 'yt') startYT(m.id, m.t, true, { playing: false, time: +m.t || 0 }, !!m.a);
