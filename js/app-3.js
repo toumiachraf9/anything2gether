@@ -1738,6 +1738,25 @@
   window.a2gRoom = { isHost: function () { return isHost; }, conns: openConns, closeGames: function () { if (!$('gbox').hidden) hideGames(); },
     label: function () { var s = document.querySelector('#src-read .slbl'); return s ? s.textContent : 'Reading'; },
     me: function () { return myName; }, tr: function (k, fb) { return tr(k, fb); } };
+  /* « cet ami est-il déjà dans la salle ? » : chacun annonce une empreinte de son compte, propre à cette salle (jamais l'identifiant lui-même) */
+  var roomTags = [];
+  function uidTag(u) {
+    if (!u || !linkTok) return '';
+    var s = linkTok + ':' + u, a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) { var h = s.charCodeAt(i); a = Math.imul(a ^ h, 2654435761); b = Math.imul(b ^ h, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (b >>> 0).toString(36) + (a >>> 0).toString(36);
+  }
+  function hereTags() { return isHost ? openConns().map(function (c) { return c.utag || ''; }) : roomTags; }
+  setInterval(function () {
+    if (!document.body.classList.contains('in-room')) { roomTags = []; return; }
+    var me = uidTag(window.a2gUid);
+    if (isHost) broadcast({ t: 'uids', l: [me].concat(hereTags()).filter(Boolean) });
+    else openConns().forEach(function (c) { try { c.send({ t: 'uid', u: me }); } catch (e) {} });
+  }, 2000);
+  window.a2gRoom.here = function (uid) { var t = uidTag(uid); return !!t && hereTags().indexOf(t) >= 0; };
+  window.a2gRoom.warm = function () { ensurePeer().catch(function () {}); };
   window.a2gRoom.token = function () { return document.body.classList.contains('in-room') ? linkTok : ''; };
   // invitation d'un ami : on entre directement avec le jeton de la salle
   window.a2gRoom.joinInvite = function (tok, name) {
@@ -1751,7 +1770,8 @@
       if (!f || (!f.live && !f.copy)) { setBusy(false); setNameHidden(false); $('home-error').textContent = tr(f ? 'm_server_slow' : 'm_no_room'); return; }
       var x = f.copy || f.live;
       linkTok = tok; lastAttempt = { mode: 'join', name: name, id: x.id, code: x.code };
-      if (f.copy) { revive = f.copy; reviveRoom(); } else { revive = null; joinRoom(x.id, x.code); }
+      if (f.copy) { revive = f.copy; reviveRoom(); }
+      else { revive = null; if (linkViaRelay) { relayOnly = true; joinRoom(x.id, x.code, true); } else joinRoom(x.id, x.code); }   // relais déjà nécessaire : inutile de retenter en direct (10 s de gagnées)
     });
   };
   // Stop / Clear : visibles au survol (PC) ou après un tap sur la vidéo (mobile), puis cachés de nouveau
@@ -2499,6 +2519,8 @@
         if (isHost && linkTok) { try { c.send({ t: 'link', s: linkTok }); } catch (e) {} setTimeout(function () { keep(true); }, 500); }
         if (isHost && window.a2gFolio && window.a2gFolio.joined) window.a2gFolio.joined(c);   // Lecture : invite l'arrivant si la lecture est déjà ouverte
         break;
+      case 'uid': if (isHost && c) c.utag = String(d.u || '').slice(0, 20); break;
+      case 'uids': if (!isHost && Array.isArray(d.l)) roomTags = d.l.slice(0, 60).map(String); break;
       case 'ping': try { c.send({ t: 'pong' }); } catch (e) {} break;
       case 'pong': break;
       case 'bye': dropConn(c); break;
@@ -4398,6 +4420,7 @@
       if (over) return; over = true; clearTimeout(tmr);
       try { probe && probe.destroy(); } catch (e) {}
       if (v === null && !viaRelay) return resolveLink(t, done, true);   // liaison directe bloquée : second essai par le relais
+      if (v) linkViaRelay = !!viaRelay;
       done(v);
     }
     tmr = setTimeout(function () { finish(null); }, 10000);
@@ -4411,6 +4434,7 @@
       });
     }).catch(function () { finish(null); });
   }
+  var linkViaRelay = false;
   function openLink(t) {
     var el = $('home-error');
     el.textContent = tr('btn_loading', 'Chargement…');
@@ -4641,7 +4665,22 @@
       });
     });
   }
-  $('rejoin-x').addEventListener('click', dropMine);
+  /* « Non merci » : si c'est ma salle et qu'il n'y a plus personne, elle est fermée (mon ID est libre) ; avec quelqu'un dedans, elle continue */
+  $('rejoin-x').addEventListener('click', function () {
+    var x = mine; dropMine();
+    if (!x || x.id !== myDev) return;                     // salle d'un autre : on ne la ferme jamais
+    function empty(next) { resolveLink(x.tok, function (r) { if (r === false) next(); }); }   // false = personne ne répond ; null = réseau : on ne touche à rien
+    empty(function () {
+      setTimeout(function () {                            // un invité peut être en train de prendre le relais : on revérifie
+        empty(function () {
+          if (linkTok === x.tok) return;
+          var keepMine = null; try { keepMine = localStorage.getItem(LS_MINE); } catch (e) {}
+          killRoom(x.tok);
+          if (keepMine) try { localStorage.setItem(LS_MINE, keepMine); } catch (e) {}
+        });
+      }, 9000);
+    });
+  });
   $('rejoin-go').addEventListener('click', function () {
     var x = mine; if (!x || busyNow) return;
     openElsewhere(x.tok).then(function (open) {
@@ -5368,8 +5407,16 @@
   }
   // Quitter : demande d'abord confirmation ; le logo ramène à l'accueil avec la même confirmation
   var leaveTo = null;
-  $('btn-leave').addEventListener('click', function () { leaveTo = null; $('lconf').hidden = false; });
-  $('room-logo').addEventListener('click', function (e) { e.preventDefault(); leaveTo = 'index.html'; $('lconf').hidden = false; });
+  /* l'hôte est prévenu que quitter ferme le salon pour tout le monde */
+  function askLeave() {
+    var card = $('lconf').querySelector('.lconf-card'), sub = $('lconf-sub');
+    if (!sub) { sub = document.createElement('p'); sub.id = 'lconf-sub'; sub.style.cssText = 'margin:-8px 0 16px;font-size:14px;line-height:1.45;color:var(--muted)'; card.insertBefore(sub, card.querySelector('.lconf-btns')); }
+    sub.textContent = ({ fr: 'Le salon sera fermé pour tout le monde.', en: 'The room will be closed for everyone.', ar: 'سيتم إغلاق الغرفة للجميع.' })[curLang] || 'The room will be closed for everyone.';
+    sub.hidden = !isHost;
+    $('lconf').hidden = false;
+  }
+  $('btn-leave').addEventListener('click', function () { leaveTo = null; askLeave(); });
+  $('room-logo').addEventListener('click', function (e) { e.preventDefault(); leaveTo = 'index.html'; askLeave(); });
   $('lconf-no').addEventListener('click', function () { $('lconf').hidden = true; leaveTo = null; });
   $('lconf-yes').addEventListener('click', function () { $('lconf').hidden = true; closeRoom('', true); });
   // le salon reste ouvert même si l'ami part : il ne se ferme que par « Quitter » ou si l'hôte le ferme
@@ -6873,7 +6920,7 @@
     $('rm-n').textContent = String(names.length);
     var lv = $('rm-live'), dt = $('dot'); if (lv) lv.classList.toggle('on', !!dt && dt.classList.contains('ok'));
     var sig = [curLang, isHost ? 1 : 0, roomId, roomCode, linkTok, myName, names.join('\u0001')].join('|');
-    if (sig === rmSig && !force) return;
+    if (sig === rmSig && !force) { if (window.a2gInviteEl && window.a2gInviteEl.parentNode !== box) box.appendChild(window.a2gInviteEl); return; }
     rmSig = sig; box.textContent = '';
     // ID et code de la salle : visibles par l'hôte ET par les invités, en haut de l'onglet Personnes
     if (roomId) {
@@ -6901,6 +6948,7 @@
       box.appendChild(row);
     });
     if (names.length < 2) { var w = document.createElement('div'); w.className = 'rm-wait'; w.textContent = T.r_wait || tr('r_wait'); box.appendChild(w); }
+    if (window.a2gInviteEl) box.appendChild(window.a2gInviteEl);   // « Inviter un ami »
   }
   $('tab-chat').addEventListener('click', function () { rmTab('chat'); });
   $('tab-people').addEventListener('click', function () { rmTab('people'); });

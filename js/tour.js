@@ -19,17 +19,16 @@
     room: [
       ['#msgs .invite, #msgs .msg:has(button)', { fr: ['Invite tes amis', 'Copie le lien, ou l’ID et le code, et envoie-les.'], en: ['Invite friends', 'Copy the link, or the ID and code, and send them.'], ar: ['ادعُ أصدقاءك', 'انسخ الرابط أو رقم الغرفة والرمز وأرسلها.'] }],
       ['#room .srcgrid', { fr: ['Choisis quoi regarder', 'YouTube, un fichier vidéo, des jeux… tout le monde voit la même chose.'], en: ['Pick something', 'YouTube, a video file, games… everyone sees the same thing.'], ar: ['اختر ما تشاهده', 'يوتيوب أو ملف فيديو أو ألعاب… الجميع يرى الشيء نفسه.'] }],
-      ['#fr-invite', { fr: ['Inviter un ami', 'Choisis un ami : il reçoit ton invitation.'], en: ['Invite a friend', 'Pick a friend: they get your invitation.'], ar: ['ادعُ صديقًا', 'اختر صديقًا ليتلقى دعوتك.'] }],
       ['#room .fr-bell', { fr: ['Notifications', 'Les demandes et invitations arrivent ici.'], en: ['Notifications', 'Requests and invitations arrive here.'], ar: ['الإشعارات', 'تصل الطلبات والدعوات هنا.'] }],
       ['#send', { fr: ['Discute', 'Écris un message ; le + ajoute d’autres options.'], en: ['Chat', 'Write a message; the + has more options.'], ar: ['الدردشة', 'اكتب رسالة؛ زر + فيه خيارات أخرى.'] }],
-      ['#tab-people', { fr: ['Les personnes', 'Vois qui est dans la salle.'], en: ['People', 'See who is in the room.'], ar: ['الأشخاص', 'اعرف من في الغرفة.'] }],
+      ['#tab-people', { fr: ['Les personnes', 'Vois qui est dans la salle et invite un ami.'], en: ['People', 'See who is in the room, and invite a friend.'], ar: ['الأشخاص', 'اعرف من في الغرفة وادعُ صديقًا.'] }],
       ['#btn-leave', { fr: ['Quitter', 'Hôte : ce bouton ferme la salle pour tous. Si ton navigateur se ferme ou plante, l’accueil te proposera de revenir au salon.'], en: ['Leave', 'Host: this closes the room for everyone. If your browser closes or crashes, the home screen offers to take you back.'], ar: ['مغادرة', 'المضيف: هذا الزر يغلق الغرفة للجميع. إذا أُغلق المتصفح أو تعطل، تعرض الصفحة الرئيسية العودة إلى الغرفة.'] }]
     ],
     friends: [
       ['#fr-search', { fr: ['Trouver un ami', 'Tape son pseudo, ou pseudo#CODE, puis « Ajouter ». Il doit accepter.'], en: ['Find a friend', 'Type a nickname, or nickname#CODE, then “Add”. They must accept.'], ar: ['ابحث عن صديق', 'اكتب الاسم المستعار أو الاسم#الرمز ثم «إضافة». يجب أن يقبل.'] }],
       ['#fr-me', { fr: ['Ton nom à partager', 'Copie-le et envoie-le pour qu’on te trouve sans erreur.'], en: ['Your name to share', 'Copy and send it so people find exactly you.'], ar: ['اسمك للمشاركة', 'انسخه وأرسله ليجدك الآخرون بدقة.'] }],
       ['#fr-hidelab', { fr: ['Discrétion', 'Coche ici pour ne pas apparaître dans la recherche.'], en: ['Privacy', 'Tick this to stay out of search results.'], ar: ['الخصوصية', 'فعّل هذا حتى لا تظهر في البحث.'] }],
-      ['#fr-title', { fr: ['Inviter un ami', 'Ouvre une salle, puis touche le bouton « Inviter un ami » en haut.'], en: ['Invite a friend', 'Open a room, then tap the “Invite a friend” button at the top.'], ar: ['ادعُ صديقًا', 'افتح غرفة ثم اضغط زر «ادعُ صديقًا» في الأعلى.'] }]
+      ['#fr-title', { fr: ['Inviter un ami', 'Ouvre une salle, puis va dans l’onglet « Personnes ».'], en: ['Invite a friend', 'Open a room, then go to the “People” tab.'], ar: ['ادعُ صديقًا', 'افتح غرفة ثم ادخل تبويب «الأشخاص».'] }]
     ]
   };
   /* pour qui se connecte après avoir déjà vu les guides : seulement ce qui est nouveau pour lui */
