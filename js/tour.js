@@ -2,9 +2,9 @@
 (function () {
   var L = (document.documentElement.lang || 'en').slice(0, 2);
   var UI = {
-    fr: { skip: 'Passer', prev: 'Retour', next: 'Suivant', done: 'Terminé', replay: 'Revoir le guide' },
-    en: { skip: 'Skip', prev: 'Back', next: 'Next', done: 'Done', replay: 'Replay the guide' },
-    ar: { skip: 'تخطي', prev: 'السابق', next: 'التالي', done: 'تم', replay: 'إعادة الدليل' }
+    fr: { skip: 'Passer', prev: 'Retour', next: 'Suivant', done: 'Terminé' },
+    en: { skip: 'Skip', prev: 'Back', next: 'Next', done: 'Done' },
+    ar: { skip: 'تخطي', prev: 'السابق', next: 'التالي', done: 'تم' }
   };
   /* ordre = importance : d'abord l'indispensable, puis le confort. Une étape dont l'élément est absent est ignorée. */
   var STEPS = {
@@ -54,7 +54,6 @@
     '#tour button{font-family:inherit}#tour h3{margin:0 0 4px;font-size:16px;color:var(--accent,#8ab4ff)}#tour p{margin:0 0 10px;font-size:14px;line-height:1.4}' +
     '#tour .dots{display:flex;gap:5px;margin-bottom:10px}#tour .dots i{width:7px;height:7px;border-radius:9px;background:currentColor;opacity:.25;transition:all .3s}#tour .dots i.on{width:18px;opacity:1;background:var(--accent,#8ab4ff)}' +
     '#tour .row{display:flex;gap:8px;align-items:center}#tour .row .sp{flex:1}' +
-    '.tour-replay{display:block;margin:8px auto 0;background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}' +
     '@keyframes tourIn{from{opacity:0}}@keyframes tourPulse{from{transform:scale(1);opacity:1}to{transform:scale(1.08);opacity:0}}@keyframes tourBob{from{transform:translateY(5px)}to{transform:translateY(-3px)}}' +
     '@media (prefers-reduced-motion:reduce){#tour,#tour *,#tour *::after{animation:none!important;transition:none!important}}';
   document.head.appendChild(css);
@@ -134,11 +133,5 @@
   setInterval(function () {
     var k = ready(); calm = k && k === last ? calm + 1 : 0; last = k;
     if (calm >= 2) { calm = 0; start(k); }
-    var bottom = document.querySelector('#home .home-bottom');
-    if (bottom && !bottom.querySelector('.tour-replay')) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'tour-replay'; b.textContent = T.replay;
-      b.onclick = function () { ['home', 'room', 'acct', 'roomacct', 'friends'].forEach(function (k) { mark(k, false); }); };
-      bottom.appendChild(b);
-    }
   }, 700);
 })();

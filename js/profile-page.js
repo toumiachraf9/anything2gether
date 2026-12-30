@@ -229,3 +229,9 @@
     if (window.a2gAuth && window.a2gAuth.out) window.a2gAuth.out().then(done, done); else done();
   });
 })();
+
+/* lien vers la page « Mes amis » */
+(function () {
+  var a = document.getElementById('pf-friends'); if (!a) return;
+  a.textContent = { fr: 'Mes amis', ar: 'أصدقائي' }[(document.documentElement.lang || 'en').slice(0, 2)] || 'My friends';
+})();

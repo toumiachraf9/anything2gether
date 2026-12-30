@@ -74,6 +74,7 @@
       },
       google: function () {
         var p = new U.GoogleAuthProvider();
+        p.setCustomParameters({ prompt: 'select_account' });   // toujours proposer le choix du compte Google
         return U.signInWithPopup(auth, p).catch(async function (e) {
           if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) return U.signInWithRedirect(auth, p);
           if (e && e.code === 'auth/account-exists-with-different-credential') {

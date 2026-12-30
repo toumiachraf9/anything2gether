@@ -184,7 +184,6 @@
         if (!tok) { close(); return; }
         if (!data.friends.length) bottom.appendChild(el('p', 'fr-muted', T('noFriend')));
       } else {
-        if (!here) { var lk = el('a', 'fr-link', T('manage') + ' →'); lk.href = 'friends.html'; bottom.appendChild(lk); }
         return;
       }
     } else {
