@@ -6,21 +6,21 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
-<link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/profile.html">
+<link rel="canonical" href="https://toumiachraf9.github.io/anything2gether/profile.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="anything2gether">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="anything2gether: watch videos together">
 <meta property="og:description" content="Watch public videos together, in sync, with a chat. Free, and videos are not stored on our servers.">
-<meta property="og:url" content="https://toumiachraf9.github.io/samarafseries/profile.html">
-<meta property="og:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
+<meta property="og:url" content="https://toumiachraf9.github.io/anything2gether/profile.html">
+<meta property="og:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="anything2gether: watch videos together">
 <meta name="twitter:description" content="Watch public videos together, in sync, with a chat. Free, and videos are not stored on our servers.">
-<meta name="twitter:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
-<meta name="theme-color" content="#12111a">
+<meta name="twitter:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
+<meta name="theme-color" content="#021b2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" id="app-icon" href="assets/icon-02-02f68231.png">
@@ -41,7 +41,7 @@
     --pa: .8;
     --panel: rgba(27, 25, 38, var(--pa));
     --panel-2: rgba(36, 33, 47, calc(var(--pa) + .1));
-    --bg-grad: linear-gradient(160deg, #12111a, #1f1a33, #33203a);
+    --bg-grad: linear-gradient(170deg, #021b2e, #0b4f6c, #20a4a8);
     --dim: 0;
     --line: #342f44;
     --fg: #efecf6;
@@ -986,6 +986,19 @@
   @media (prefers-reduced-motion: reduce) { .pf-sk, .pf-loading .pf-face, .pf-btn.busy::after { animation: none; } }
   /* logo et nom du site : gardent Unbounded (le reste du site passe en Poppins) */
   .brand, .logo-t { font-family: "Unbounded", "Trebuchet MS", sans-serif !important; }
+
+  /* ambiance animée du thème, comme sur l'accueil */
+  .bgl .amb { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.2s ease; }
+  .bgl .amb.on { opacity: .42; }
+  .bgl .amb-s { position: absolute; top: 0; left: 0; width: 130%; height: 100%; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.8s ease; will-change: transform, opacity; }
+  .bgl .amb-s.vis { opacity: 1; }
+  .bgl .amb-s { animation: ambPan 30s ease-in-out infinite alternate; }   /* glissement continu, même pendant le fondu : pas de saut */
+  @keyframes ambPan { from { transform: translateX(0); } to { transform: translateX(-23%); } }
+  @media (prefers-reduced-motion: reduce) { .bgl .amb-s { animation: none; } }
+  html body .bgl .amb { filter: grayscale(1) brightness(.95); }
+  html body .bgl .amb.color { filter: none; }
+  html body .bgl .amb.on.color { opacity: .8; }
+  .authpage { background: transparent; z-index: 1; }
 </style>
 <style id="fonts-v2">
   /* polices : Unbounded réservée au logo, aux grands titres et aux codes ; les titres de taille courante utilisent la police du texte (plus lisible) */
@@ -997,6 +1010,7 @@
 <link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
+<div class="bgl" id="bg" aria-hidden="true"><div class="wp"></div><div class="dim"></div></div>
 <div class="authpage" id="authpage">
   <div class="pf" id="pf">
     <header class="pf-top">
@@ -1075,7 +1089,9 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
-<script src="js/profile-page.js?v=b2d0cd70"></script>
+<script src="js/theme-blue.js?v=f429d843"></script>
+<script type="module" src="js/app-4-module.js?v=9d39e918"></script>
+<script src="js/theme-bg.js?v=f1ef49a2"></script>
+<script src="js/profile-page.js?v=02575ec3"></script>
 </body>
 </html>

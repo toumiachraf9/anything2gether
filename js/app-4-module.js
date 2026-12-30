@@ -90,6 +90,7 @@
       // supprime le profil enregistré puis le compte ; Firebase demande une connexion récente (code auth/requires-recent-login)
       deleteAccount: async function () {
         var u = auth.currentUser; if (!u) throw new Error('not-signed-in');
+        try { await window.a2gSocial.wipe(); } catch (e) {}
         try { await F.deleteDoc(F.doc(db, 'profiles', u.uid)); } catch (e) {}
         await U.deleteUser(u);
       },
@@ -115,6 +116,96 @@
         var data = { name: String(name || '').trim().slice(0, 20) || fallbackName(u), avatar: avatar || '' };
         await F.setDoc(F.doc(db, 'profiles', u.uid), data, { merge: true });
         prof = data; emit(build(u, prof));
+      }
+    };
+
+    /* ---------- amis : fiche publique, demandes, liste d'amis, invitations (droits : voir firestore.rules) ---------- */
+    function me() { var u = auth.currentUser; if (!u) throw fail('not-signed-in'); return u.uid; }
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function ref(c, id) { return F.doc(db, c, id); }
+    function newTag() {
+      var A2 = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', v = crypto.getRandomValues(new Uint8Array(6));
+      return Array.from(v, function (x) { return A2[x % A2.length]; }).join('');
+    }
+    function cardOf(d) { var x = d.data(); return { uid: d.id, name: String(x.name || ''), tag: String(x.tag || ''), avatar: String(x.avatar || ''), hidden: !!x.hidden }; }
+    async function list(c, conds) {
+      var q = await F.getDocs(F.query.apply(null, [F.collection(db, c)].concat(conds)));
+      return q.docs;
+    }
+    function drop(c, id) { return F.deleteDoc(ref(c, id)).catch(function () {}); }
+    window.a2gSocial = {
+      // crée ou met à jour ma fiche (pseudo + photo seulement, jamais l'e-mail)
+      ensureCard: async function () {
+        var u = auth.currentUser, uid = me(), s = await F.getDoc(ref('users', uid)), old = s.exists() ? s.data() : null;
+        var tag = (old && old.tag) || newTag(), hidden = !!(old && old.hidden);
+        var name = String((prof && prof.name) || u.displayName || ('user-' + tag)).slice(0, 20);
+        var avatar = String((prof && prof.avatar) || u.photoURL || ''); if (avatar.length > 100000) avatar = '';
+        var card = { name: name, nameLower: hidden ? '' : name.toLowerCase(), tag: tag, avatar: avatar, hidden: hidden };
+        if (!old || Object.keys(card).some(function (k) { return old[k] !== card[k]; })) await F.setDoc(ref('users', uid), card);
+        return Object.assign({ uid: uid }, card);
+      },
+      setHidden: async function (on) {
+        var s = await F.getDoc(ref('users', me())), c = s.data();
+        c.hidden = !!on; c.nameLower = on ? '' : c.name.toLowerCase();
+        await F.setDoc(ref('users', me()), c);
+      },
+      card: async function (uid) { var s = await F.getDoc(ref('users', uid)); return s.exists() ? cardOf(s) : null; },
+      search: async function (text) {
+        var t = String(text || '').trim(), m = /#\s*([A-Za-z0-9]{6})$/.exec(t), docs;
+        if (m) docs = await list('users', [F.where('tag', '==', m[1].toUpperCase()), F.limit(10)]);
+        else {
+          var q = t.toLowerCase().slice(0, 20); if (q.length < 2) return [];
+          docs = await list('users', [F.where('nameLower', '>=', q), F.where('nameLower', '<=', q + '\uf8ff'), F.limit(10)]);
+        }
+        var uid = me();
+        return docs.map(cardOf).filter(function (c) { return c.uid !== uid; });
+      },
+      request: async function (to) {
+        var uid = me();
+        var inc = await list('friendReq', [F.where('to', '==', uid)]);
+        if (inc.some(function (d) { return d.data().from === to; })) return window.a2gSocial.accept(to);   // il m'avait déjà demandé
+        await F.setDoc(ref('friendReq', uid + '_' + to), { from: uid, to: to, at: Date.now() });
+      },
+      accept: async function (from) {
+        var uid = me();
+        await F.setDoc(ref('friends', pairId(uid, from)), { users: [uid, from].sort(), at: Date.now() });
+        await drop('friendReq', from + '_' + uid); await drop('friendReq', uid + '_' + from);
+      },
+      refuse: function (from) { return drop('friendReq', from + '_' + me()); },
+      cancel: function (to) { return drop('friendReq', me() + '_' + to); },
+      unfriend: async function (other) {
+        var uid = me();
+        await F.deleteDoc(ref('friends', pairId(uid, other)));
+        await drop('invites', uid + '_' + other); await drop('invites', other + '_' + uid);
+      },
+      invite: function (to, room) { var uid = me(); return F.setDoc(ref('invites', uid + '_' + to), { from: uid, to: to, room: room, at: Date.now() }); },
+      dropInvite: function (from) { return drop('invites', from + '_' + me()); },
+      // écoute en direct ; cb reçoit { requests, sent, friends, invites }
+      watch: function (cb, err) {
+        var uid = me(), st = { requests: null, sent: null, friends: null, invites: null };
+        function on(key, c, cond, map) {
+          return F.onSnapshot(F.query(F.collection(db, c), cond), function (q) {
+            st[key] = q.docs.map(function (d) { return map(d.data()); });
+            if (st.requests && st.sent && st.friends && st.invites) cb(st);
+          }, function (e) { console.warn('[amis]', e && e.code); if (err) err(e); });
+        }
+        var offs = [
+          on('requests', 'friendReq', F.where('to', '==', uid), function (x) { return x.from; }),
+          on('sent', 'friendReq', F.where('from', '==', uid), function (x) { return x.to; }),
+          on('friends', 'friends', F.where('users', 'array-contains', uid), function (x) { return x.users[0] === uid ? x.users[1] : x.users[0]; }),
+          on('invites', 'invites', F.where('to', '==', uid), function (x) { return { from: x.from, room: x.room, at: x.at }; })
+        ];
+        return function () { offs.forEach(function (f) { f(); }); };
+      },
+      wipe: async function () {
+        var uid = me(), sets = [
+          ['friendReq', F.where('to', '==', uid)], ['friendReq', F.where('from', '==', uid)], ['friends', F.where('users', 'array-contains', uid)],
+          ['invites', F.where('to', '==', uid)], ['invites', F.where('from', '==', uid)]
+        ];
+        for (var i = 0; i < sets.length; i++) {
+          try { var docs = await list(sets[i][0], [sets[i][1]]); for (var j = 0; j < docs.length; j++) await drop(sets[i][0], docs[j].id); } catch (e) {}
+        }
+        await drop('users', uid);
       }
     };
 

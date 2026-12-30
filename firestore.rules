@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function other(u) { return u[0] == me() ? u[1] : u[0]; }
+    function areFriends(a, b) { return exists(/databases/$(database)/documents/friends/$(pair(a, b))); }
+
+    // profil privé (thème, fond, pseudo) : seulement son propriétaire
+    match /profiles/{uid} {
+      allow read, write: if signed() && me() == uid;
+    }
+    // fiche visible par les comptes connectés : pseudo, photo, code
+    match /users/{uid} {
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 10;
+      allow create, update: if signed() && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'nameLower', 'tag', 'avatar', 'hidden'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && request.resource.data.nameLower is string && request.resource.data.nameLower.size() <= 40
+        && request.resource.data.tag is string && request.resource.data.tag.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 100000
+        && request.resource.data.hidden is bool;
+      allow delete: if signed() && me() == uid;
+    }
+    match /friendReq/{id} {
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'at'])
+        && request.resource.data.from == me() && request.resource.data.to != me()
+        && id == me() + '_' + request.resource.data.to;
+      allow read, delete: if signed() && (resource.data.from == me() || resource.data.to == me());
+    }
+    // amitié : créée uniquement par celui qui accepte une demande reçue
+    match /friends/{id} {
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['users', 'at'])
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && me() in request.resource.data.users
+        && id == pair(request.resource.data.users[0], request.resource.data.users[1])
+        && exists(/databases/$(database)/documents/friendReq/$(other(request.resource.data.users) + '_' + me()));
+      allow read, delete: if signed() && me() in resource.data.users;
+    }
+    match /invites/{id} {
+      allow create, update: if signed()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'room', 'at'])
+        && request.resource.data.from == me()
+        && id == me() + '_' + request.resource.data.to
+        && areFriends(me(), request.resource.data.to)
+        && request.resource.data.room.matches('^[A-Za-z0-9]{12}$');
+      allow read, delete: if signed() && (resource.data.from == me() || resource.data.to == me());
+    }
+  }
+}

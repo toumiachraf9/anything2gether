@@ -1738,6 +1738,22 @@
   window.a2gRoom = { isHost: function () { return isHost; }, conns: openConns, closeGames: function () { if (!$('gbox').hidden) hideGames(); },
     label: function () { var s = document.querySelector('#src-read .slbl'); return s ? s.textContent : 'Reading'; },
     me: function () { return myName; }, tr: function (k, fb) { return tr(k, fb); } };
+  window.a2gRoom.token = function () { return document.body.classList.contains('in-room') ? linkTok : ''; };
+  // invitation d'un ami : on entre directement avec le jeton de la salle
+  window.a2gRoom.joinInvite = function (tok, name) {
+    if (busyNow || document.body.classList.contains('in-room') || !/^[A-Za-z0-9]{12}$/.test(tok)) return;
+    name = String(name || $('name').value || '').trim().slice(0, 20) || 'Moi';
+    if ($('intro-box') && !$('intro-box').hidden) $('how-back').click();
+    hideRejoin(); $('name').value = name; myName = name; setNameHidden(true);
+    $('home-error').textContent = ''; setBusy(true, 'join');
+    lookRoom({ tok: tok }, function (f) {
+      if (document.body.classList.contains('in-room')) return;
+      if (!f || (!f.live && !f.copy)) { setBusy(false); setNameHidden(false); $('home-error').textContent = tr(f ? 'm_server_slow' : 'm_no_room'); return; }
+      var x = f.copy || f.live;
+      linkTok = tok; lastAttempt = { mode: 'join', name: name, id: x.id, code: x.code };
+      if (f.copy) { revive = f.copy; reviveRoom(); } else { revive = null; joinRoom(x.id, x.code); }
+    });
+  };
   // Stop / Clear : visibles au survol (PC) ou après un tap sur la vidéo (mobile), puis cachés de nouveau
   var pctlTimer = null;
   function pctlShow() {
@@ -2450,7 +2466,7 @@
       case 'propose': if (isHost) onPropose(d, c); break;
       case 'folio': if (window.a2gFolio && d.m) window.a2gFolio.receive(d.m, c); break;
       case 'denied':                                 // l'hôte a refusé le code d'accès
-        noReconnect = true; backHome(d.why === 'locked' ? "La salle est verrouillée par l'hôte." : d.why === 'refused' ? "L'hôte n'a pas accepté votre entrée." : d.why === 'kicked' ? "L'hôte vous a retiré de la salle." : "Code d'accès incorrect pour cette salle. Vérifiez l'ID et le code."); return;
+        noReconnect = true; if (d.why === 'kicked') forgetRoom(linkTok); backHome(d.why === 'locked' ? "La salle est verrouillée par l'hôte." : d.why === 'refused' ? "L'hôte n'a pas accepté votre entrée." : d.why === 'kicked' ? "L'hôte vous a retiré de la salle." : "Code d'accès incorrect pour cette salle. Vérifiez l'ID et le code."); return;
       case 'store': c.storeMode = d.mode === 'disk' ? 'disk' : 'ram'; renderStore(); break;
       case 'hello':                                  // arrivée silencieuse : rien dans le chat
         if (isHost) c.pname = String(d.name || '').slice(0, 20);
@@ -2498,7 +2514,7 @@
         lastTry = Date.now();
         if (myRank() >= 0) planTakeOver(1200 + myRank() * 4000);
         break;
-      case 'closed': if (!isHost) closeRoom("L'hôte a fermé le salon.", false); break;
+      case 'closed': if (!isHost) forgetRoom(linkTok), closeRoom("L'hôte a fermé le salon.", false); break;
       case 'replaced':
         c.replaced = true;
         // si une autre connexion valide existe encore dans cet onglet, ce n'était qu'un doublon
@@ -2720,7 +2736,7 @@
     // invité : hôte injoignable depuis plus de 30 secondes => le salon se ferme
     if (!isHost && joinedOnce && !openConns().length) {
       if (!guestDownSince) guestDownSince = now;
-      else if (now - guestDownSince > 9000 + Math.max(0, myRank()) * 6000 && canTakeOver()) { guestDownSince = now; takeOver(succ.snap, function () {}); }
+      else if (now - guestDownSince > 9000 + Math.max(0, myRank()) * 6000 && canTakeOver()) { guestDownSince = now; tryTakeOver(); }
       else if (now - guestDownSince > 45000 && !closing && !takingOver) closeRoom(tr('m_host_gone'), false);
     } else guestDownSince = 0;
   }
@@ -2731,12 +2747,7 @@
     tickWorker.onmessage = tickLink;
   } catch (e) { tickWorker = null; }
   if (!tickWorker) setInterval(tickLink, 3000);
-  // actualisation / fermeture : dans un salon, le navigateur demande d'abord confirmation (rien n'est coupé à ce stade)
-  window.addEventListener('beforeunload', function (e) {
-    if (closing || !document.body.classList.contains('in-room')) return;
-    e.preventDefault(); e.returnValue = '';
-  });
-  // départ confirmé : on prévient les autres, on quitte le salon et on libère l'ID tout de suite
+  // page fermée ou actualisée : on prévient les autres, on quitte le salon et on libère l'ID tout de suite
   function leave(e) {
     if (e && e.persisted) return;                          // page mise en cache (retour arrière) : on garde la connexion
     try { sessionStorage.removeItem('a2g-session'); } catch (x) {}
@@ -4009,6 +4020,7 @@
   function backBtns() { return document.querySelectorAll('.choose-back'); }
   function showCards(which) {                 // affiche seulement la carte choisie (créer ou rejoindre)
     $('cards').hidden = false;
+    $('rejoin').hidden = true;
     backBtns().forEach(function (b) { b.hidden = false; });
     $('card-create').hidden = which !== 'create';
     $('card-join').hidden = which !== 'join';
@@ -4073,6 +4085,7 @@
   function takeSnapshot() {
     return {
       v: 1, at: Date.now(), id: roomId, code: roomCode, tok: linkTok, cfg: roomCfg, media: mediaNow(),
+      known: Object.keys(knownKeys).concat(gameId).slice(-100), banned: Object.keys(bannedKeys).slice(-100),
       queue: queue.filter(function (f) { return f.isLink; }).map(function (f) { return f.url; }).slice(0, 30),
       msgs: history.filter(function (m) { return m.text; }).slice(-100).map(function (m) { return { mid: m.mid, name: m.name, text: m.text, cid: m.cid, ts: m.ts, color: m.color }; })
     };
@@ -4125,6 +4138,7 @@
   }
   function cloudGet(tok) {
     return cloudFetch(tok).then(function (r) {
+      if (r && r.x && r.x.closed === 1 && r.x.tok === tok) return { closed: true };
       if (!r || !validSnap(r.x, tok)) return null;
       var x = r.x;
       // vidéo en lecture au moment où tout le monde est parti : on ajoute le temps écoulé jusqu'au départ
@@ -4145,7 +4159,7 @@
       if (!isHost || alias.key !== key) return;
       var w = alias.ws = new WebSocket(CLOUD_URL.replace(/^http/, 'ws') + '/r/' + v[1]);
       w.onopen = function () { w.send(v[0]); };
-      w.onclose = w.onerror = function () { if (alias.ws === w) alias.ws = null; };
+      w.onclose = w.onerror = function () { if (alias.ws === w) { alias.ws = null; lastCloudSig = ''; } };
     }).catch(function () {});
   }
   var cloud = { ws: null, tok: '', pending: '', retryAt: 0 };
@@ -4154,15 +4168,32 @@
     var w = cloud.ws;
     if (w && w.readyState === 1 && cloud.pending) { try { w.send(cloud.pending); cloud.pending = ''; } catch (e) {} }
   }
+  var killed = '';
+  function forgetRoom(tok) { try { localStorage.removeItem(LS_ROOM + tok); } catch (e) {} forgetMine(); }
+  // salle fermée : la copie chez Cloudflare est remplacée par la mention « fermée »
+  function killRoom(tok) {
+    killed = tok; forgetRoom(tok);
+    if (!CLOUD_URL || !window.crypto || !crypto.subtle) return Promise.resolve();
+    var sent = Promise.all([seal({ closed: 1, tok: tok }, tok), cloudName(tok)]).then(function (v) {
+      var w = cloud.ws;
+      if (w && cloud.tok === tok && w.readyState === 1) { w.send(v[0]); return; }
+      return new Promise(function (done) {
+        var n = new WebSocket(CLOUD_URL.replace(/^http/, 'ws') + '/r/' + v[1]);
+        n.onopen = function () { n.send(v[0]); done(); };
+        n.onerror = done;
+      });
+    }).catch(function () {});
+    return Promise.race([sent, new Promise(function (done) { setTimeout(done, 3000); })]);
+  }
   function cloudSend(x) {
     if (!CLOUD_URL || !window.crypto || !crypto.subtle) return;
     aliasKeep(x);
     seal(x, x.tok).then(function (data) {
-      if (!isHost || x.tok !== linkTok || data.length > 250000) return;
+      if (!isHost || x.tok !== linkTok || x.tok === killed || data.length > 250000) return;
       if (cloud.tok !== x.tok) { cloudClose(); cloud.tok = x.tok; }
       cloud.pending = data;
       if (cloud.ws && cloud.ws.readyState < 2) return cloudFlush();
-      if (Date.now() < cloud.retryAt) return;
+      if (Date.now() < cloud.retryAt) { lastCloudSig = ''; return; }
       cloud.retryAt = Date.now() + 60000;            // serveur muet ou quota épuisé : on n'insiste pas, la copie locale suffit
       return cloudName(x.tok).then(function (n) {
         var w = cloud.ws = new WebSocket(CLOUD_URL.replace(/^http/, 'ws') + '/r/' + n);
@@ -4182,7 +4213,7 @@
       if (!lastMedia) lastMedia = { t: m.t, p: m.p, at: x.at, n: (snapSig.n = (snapSig.n || 0) + 1) };
       lastMedia.t = m.t; lastMedia.p = m.p; lastMedia.at = x.at; jump = lastMedia.n;
     }
-    return JSON.stringify([x.cfg, x.queue, x.msgs, m && [m.k, m.id, m.src, m.name, m.p], jump]);
+    return JSON.stringify([x.cfg, x.known, x.banned, x.queue, x.msgs, m && [m.k, m.id, m.src, m.name, m.p], jump]);
   }
   function guestOrder() { return openConns().filter(function (c) { return !c.pending && c.cid; }).map(function (c) { return c.cid; }); }
   function keep(force) {
@@ -4212,7 +4243,17 @@
   function canTakeOver() { return !isHost && !takingOver && !closing && !noReconnect && succ.snap && succ.snap.tok === linkTok && myRank() >= 0 && navigator.onLine !== false; }
   function planTakeOver(ms) {
     clearTimeout(takeT);
-    takeT = setTimeout(function () { if (canTakeOver() && !openConns().length) takeOver(succ.snap, function () {}); }, ms);
+    takeT = setTimeout(tryTakeOver, ms);
+  }
+  var asking = false;
+  function tryTakeOver() {
+    if (asking || !canTakeOver() || openConns().length) return;
+    asking = true;
+    cloudGet(succ.snap.tok).then(function (c) {
+      asking = false;
+      if (c && c.closed) { forgetRoom(linkTok); closeRoom(tr('m_host_gone'), false); return; }
+      if (canTakeOver() && !openConns().length) takeOver(succ.snap, function () {});
+    });
   }
   function claimRoom() {
     startPeer(peerId(roomId), function () {
@@ -4246,19 +4287,30 @@
       if (m.mid) seenMids[m.mid] = 1;
     });
     applyCfgUI();
-    roomCfg = sanitizeCfg(x.cfg); roomCfg.approve = false; cfgChanged();
+    roomCfg = sanitizeCfg(x.cfg); cfgLoaded = true; cfgChanged();
+    (x.known || []).forEach(function (k) { knownKeys[k] = true; });
+    (x.banned || []).forEach(function (k) { bannedKeys[k] = true; });
     queue = x.queue.map(linkEntry).filter(Boolean); renderQueue();
     $('btn-queue').hidden = true;
     if (yt.active) yt.source = true;
     hadGuest = true; guestDownSince = 0; succ = { order: [], snap: null };
-    startLink(); showRoomUrl(); saveSession(); updateStatus(); barSync();
+    startRoomLink(); showRoomUrl(); saveSession(); updateStatus(); barSync();
     setTimeout(function () { keep(true); }, 1000);
   }
 
   /* ---- rouvrir une salle où il n'y a plus personne ---- */
+  // salle vide : une personne exclue ne la rouvre pas ; verrouillée ou sur accord, seuls ceux qui y étaient déjà
+  function mayOpen(x) {
+    if (x.banned && x.banned.indexOf(gameId) >= 0) return false;
+    return !(x.cfg && (x.cfg.lock || x.cfg.approve) && x.known && x.known.indexOf(gameId) < 0);
+  }
   function findRoom(t) {
     var local = loadLocal(t);
-    return cloudGet(t).then(function (c) { return c && (!local || c.savedAt >= local.savedAt - 15000) ? c.s : local && local.s; });
+    return cloudGet(t).then(function (c) {
+      if (c && c.closed) { forgetRoom(t); return false; }        // false = salle fermée par l'hôte
+      var x = c && (!local || c.savedAt >= local.savedAt - 15000) ? c.s : local && local.s;
+      return x && !mayOpen(x) ? false : x;
+    });
   }
   function findByCode(id, code) {
     loadLocal('');                                   // efface d'abord les copies périmées
@@ -4273,7 +4325,7 @@
     return cloudFetch(id + '-' + code).then(function (r) {
       var t = r && r.x && /^[A-Za-z0-9]{12}$/.test(r.x.tok) ? r.x.tok : (mine && mine.tok);
       if (!t) return null;
-      return findRoom(t).then(function (x) { return x && x.id === id && x.code === code ? x : mine; });
+      return findRoom(t).then(function (x) { return x === false ? null : x && x.id === id && x.code === code ? x : mine && mayOpen(mine) ? mine : null; });
     });
   }
   // personne dans la salle demandée par ID et code : on la rouvre depuis sa copie
@@ -4323,7 +4375,7 @@
     try { window.history.replaceState(null, '', pageUrl('app.html')); } catch (e) {}
   }
   function stopLink() { var p = linkPeer; linkPeer = null; if (p) { try { p.destroy(); } catch (e) {} } }
-  function startLink() {
+  function startRoomLink() {
     stopLink();
     if (!isHost || IN_APP || typeof Peer === 'undefined') return;
     var p = linkPeer = new Peer(linkPeerId(linkTok), PEER_OPTS);
@@ -4336,7 +4388,7 @@
     p.on('disconnected', function () { if (linkPeer === p) { try { p.reconnect(); } catch (e) {} } });
     p.on('error', function (e) {
       // adresse encore occupée ou serveur momentanément injoignable : nouvel essai
-      if (linkPeer === p && (e.type === 'unavailable-id' || p.destroyed)) setTimeout(function () { if (linkPeer === p) startLink(); }, 3000);
+      if (linkPeer === p && (e.type === 'unavailable-id' || p.destroyed)) setTimeout(function () { if (linkPeer === p) startRoomLink(); }, 3000);
     });
   }
   // invité : demande à l'hôte l'ID et le code correspondant au jeton. done(réponse) ; réponse = false (salle fermée) ou null (pas de réponse)
@@ -4405,7 +4457,7 @@
         window.history.pushState({ a2gRoom: 1 }, '', IN_APP ? '' : roomUrl()); roomPushed = true;
       }
     } catch (e) {}
-    if (isHost) startLink();
+    if (isHost) startRoomLink();
     $('btn-queue').hidden = true;    // la file se trouve maintenant dans le lecteur
     if (!isHost) { queue = []; $('qpanel').hidden = true; } else renderQueue();
     $('home').hidden = true; $('room').hidden = false;
@@ -4524,6 +4576,91 @@
   /* ---------- session : le salon reste ouvert après actualisation ---------- */
   function saveSession() {
     try { sessionStorage.setItem('a2g-session', JSON.stringify({ host: isHost, id: roomId, code: roomCode, name: myName, s: linkTok })); } catch (e) {}
+    rememberRoom();
+  }
+  /* ---------- « Rejoindre votre salle » : l'hôte qui est parti la retrouve sur l'accueil ---------- */
+  var LS_MINE = 'a2g-mine', mine = null;
+  // tant qu'un onglet est dans la salle, il garde un verrou ; le navigateur le libère seul (fermeture, crash)
+  var heldTok = '', freeHeld = null;
+  function holdRoom(tok) {
+    if (!navigator.locks || heldTok === tok) return;
+    if (freeHeld) freeHeld();
+    heldTok = tok;
+    navigator.locks.request('a2g-in-' + tok, { mode: 'shared' }, function () { return new Promise(function (free) { freeHeld = free; }); }).catch(function () {});
+  }
+  function openElsewhere(tok) {
+    if (!navigator.locks || !navigator.locks.query) return Promise.resolve(false);
+    return navigator.locks.query().then(function (q) { return (q.held || []).some(function (l) { return l.name === 'a2g-in-' + tok; }); }).catch(function () { return false; });
+  }
+  function rememberRoom() {
+    if (!linkTok || !roomId || closing) return;
+    holdRoom(linkTok);
+    try { localStorage.setItem(LS_MINE, JSON.stringify({ tok: linkTok, id: roomId, code: roomCode, name: myName, at: Date.now() })); } catch (e) {}
+  }
+  window.addEventListener('pagehide', function () { if (document.body.classList.contains('in-room') && !closing) rememberRoom(); });
+  function forgetMine() { try { localStorage.removeItem(LS_MINE); } catch (e) {} }
+  var RJ = {
+    en: { h: 'Your room is still open', b: 'Back to the room', x: 'No thanks', o: 'This room is already open in another tab.' },
+    fr: { h: 'Votre salle est toujours active', b: 'Revenir au salon', x: 'Non merci', o: 'Cette salle est déjà ouverte dans un autre onglet.' },
+    ar: { h: 'غرفتك ما زالت مفتوحة', b: 'العودة إلى الغرفة', x: 'لا، شكرًا', o: 'هذه الغرفة مفتوحة بالفعل في علامة تبويب أخرى.' }
+  };
+  function readMine() {
+    try {
+      var x = JSON.parse(localStorage.getItem(LS_MINE) || 'null');
+      if (x && /^[A-Za-z0-9]{12}$/.test(x.tok) && /^[1-9][0-9]{8}$/.test(x.id) && /^[A-Z0-9]{6}$/.test(x.code) && Date.now() - x.at < 864e5) return x;
+    } catch (e) {}
+    return null;
+  }
+  // la proposition prend la place du contenu du cadre, puis le cadre normal revient
+  function showRejoin() { $('card-create').hidden = true; $('card-join').hidden = true; $('rejoin').hidden = false; }
+  function hideRejoin() { if ($('rejoin').hidden) return; $('rejoin').hidden = true; $('card-create').hidden = false; $('card-join').hidden = true; setNameHidden(false); }
+  function dropMine() { mine = null; forgetMine(); hideRejoin(); }
+  function paintRejoin() {
+    var L = RJ[curLang] || RJ.en;
+    $('rejoin-title').textContent = L.h; $('rejoin-go').textContent = L.b;
+    $('rejoin-x').textContent = L.x;
+    if (mine) $('rejoin-id').textContent = fmtId(mine.id);
+  }
+  // d'abord : la salle est-elle encore là ? en direct (quelqu'un y est) ou dans sa copie de 30 minutes
+  function lookRoom(x, done) {
+    resolveLink(x.tok, function (r) {
+      if (r) { done({ live: r }); return; }
+      findRoom(x.tok).then(function (s) { done(s ? { copy: s } : (s === false || r === false ? null : {})); });
+    });
+  }
+  function offerRejoin() {
+    var x = readMine();
+    if (!x) { hideRejoin(); return; }
+    openElsewhere(x.tok).then(function (open) {
+      if (open) return;                                  // on y est déjà dans un autre onglet : rien à proposer
+      lookRoom(x, function (f) {
+        if (document.body.classList.contains('in-room') || busyNow) return;
+        if (!f) { dropMine(); return; }
+        if (!f.live && !f.copy) return;                  // réseau injoignable : on ne propose rien pour l'instant
+        mine = x; paintRejoin(); if (!inviteMode) showRejoin();
+      });
+    });
+  }
+  $('rejoin-x').addEventListener('click', dropMine);
+  $('rejoin-go').addEventListener('click', function () {
+    var x = mine; if (!x || busyNow) return;
+    openElsewhere(x.tok).then(function (open) {
+      if (open) { hideRejoin(); $('home-error').textContent = (RJ[curLang] || RJ.en).o; return; }
+      if (!busyNow) backToRoom(x);
+    });
+  });
+  function backToRoom(x) {
+    var name = x.name || $('name').value.trim() || 'Moi';
+    $('name').value = name; myName = name; setNameHidden(true);
+    $('home-error').textContent = ''; setBusy(true, 'join');
+    lookRoom(x, function (f) {
+      if (document.body.classList.contains('in-room')) return;
+      if (!f) { setBusy(false); dropMine(); $('home-error').textContent = tr('m_no_room'); return; }
+      if (!f.live && !f.copy) { setBusy(false); setNameHidden(false); $('home-error').textContent = tr('m_server_slow'); return; }
+      linkTok = x.tok;
+      lastAttempt = { mode: 'join', name: name, id: x.id, code: x.code };
+      if (f.copy) { revive = f.copy; reviveRoom(); } else { revive = null; joinRoom(f.live.id, f.live.code); }
+    });
   }
   function readSession() {
     try { localStorage.removeItem('a2g-session'); } catch (e) {}   // ancienne version : ne doit plus rouvrir une salle
@@ -4538,7 +4675,14 @@
     $('name').value = myName;
     if (x.host) {                                  // hôte : on reprend le même ID et le même code
       isHost = true; roomMode = savedMode(); roomId = x.id; roomCode = x.code; devTries = 0;
-      openHost();
+      var tok = linkTok, my = ++joinTry;
+      setBusy(true, 'join');
+      findRoom(tok).then(function (copy) {
+        if (my !== joinTry) return;
+        if (copy === false) { isHost = false; setBusy(false); setNameHidden(false); try { sessionStorage.removeItem('a2g-session'); } catch (e) {} $('home-error').textContent = tr('m_no_room'); return; }
+        if (copy && copy.id === roomId && copy.code === roomCode) { revive = copy; reviveRoom(); }
+        else { setBusy(false); openHost(); }
+      });
     } else {                                       // ami : on se reconnecte à la salle ; l'hôte peut être absent un moment
       joinRoom(x.id, x.code);
       joinedOnce = true;
@@ -5201,13 +5345,16 @@
   });
 
   // ferme la salle et revient à l'accueil. notify : prévient les autres (l'hôte ferme le salon pour tout le monde)
-  function closeRoom(msg, notify) {
+  function closeRoom(msg, notify, keepAlive) {
     endScreenTracks();
     setTimeout(updateScreenBtn, 0);
     if (closing) return;
-    if (notify && isHost && linkTok) handOver();
+    var sent = null, stay = notify && keepAlive && isHost && linkTok;       // retour du navigateur : la salle reste, on passe la main
+    if (stay) handOver();
+    else if (notify && isHost && linkTok) sent = killRoom(linkTok);   // bouton « Quitter » de l'hôte : fermée pour tout le monde
     closing = true;
-    if (notify && !(isHost && linkTok)) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
+    if (notify && !keepAlive) forgetMine();
+    if (notify && !stay) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
     try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     try { if (msg) sessionStorage.setItem('a2g-notice', msg); } catch (e) {}
     if (notify) {
@@ -5217,7 +5364,7 @@
       try { video.removeAttribute('src'); video.load(); } catch (e) {}
       document.body.classList.add('leaving'); $('leave-screen').hidden = false;
     }
-    setTimeout(function () { stopLink(); location.replace(leaveTo || (pageUrl('app.html') + location.search)); }, notify ? 1100 : 0);
+    setTimeout(function () { Promise.resolve(sent).then(function () { stopLink(); location.replace(leaveTo || (pageUrl('app.html') + location.search)); }); }, notify ? 1100 : 0);
   }
   // Quitter : demande d'abord confirmation ; le logo ramène à l'accueil avec la même confirmation
   var leaveTo = null;
@@ -5564,7 +5711,7 @@
     placeJump();
   }
   $('btn-emoji').addEventListener('click', togglePicker);
-  $('btn-cfg-t').addEventListener('click', function () { setMenu(false); setCfg(cfgPop.hidden); });
+  $('btn-cfg-t').addEventListener('click', function () { setMenu(false); setCfgPop(cfgPop.hidden); });
   document.addEventListener('click', function (e) { if (!amenu.hidden && !amenu.contains(e.target) && e.target !== plus) setMenu(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
   function pickedFiles(input) { var files = Array.prototype.slice.call(input.files || []); input.value = ''; files.forEach(stagePhoto); }
@@ -5655,13 +5802,13 @@
 
   // réglages du chat (propres à cette personne, rien n'est envoyé)
   var cfgPop = $('cfg-pop');
-  function setCfg(open) {
+  function setCfgPop(open) {
     cfgPop.hidden = !open;
     if (open) { $('picker').hidden = true; setMenu(false); closePoll(); }   // un seul panneau ouvert à la fois
     placeJump();
   }
-  document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && !$('btn-cfg-t').contains(e.target)) setCfg(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setCfg(false); });
+  document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && !$('btn-cfg-t').contains(e.target)) setCfgPop(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setCfgPop(false); });
   $('cfg-sound').checked = !!chatCfg.sound;
   document.querySelectorAll('input[name="cfg-enter"]').forEach(function (r) { r.checked = r.value === chatCfg.enter; });
   $('cfg-quality').value = chatCfg.quality; $('cfg-font').value = chatCfg.font;
@@ -5679,7 +5826,7 @@
   $('cfg-clear').addEventListener('click', function () {
     if (!confirm('Effacer les messages affichés sur cet écran ? Vos amis gardent les leurs.')) return;
     msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
-    lastWho = null; lastDayKey = null; awayCount = 0; setCfg(false); updateJump();
+    lastWho = null; lastDayKey = null; awayCount = 0; setCfgPop(false); updateJump();
   });
 
   // icône ↩ au survol d'un message (ordinateur uniquement ; sur téléphone : appui long)
@@ -5833,7 +5980,13 @@
       fit();
     }
     // PC (grand écran + souris) : pas de clavier virtuel, donc aucune hauteur n'est réservée et la salle ne rétrécit pas
-    function isDesk() { try { return window.matchMedia('(min-width: 861px) and (pointer: fine)').matches; } catch (e) { return false; } }
+    // une fenêtre de PC étroite reste un PC (souris, pas d'écran tactile) : aucune place réservée à un clavier virtuel
+  function isDesk() {
+    try {
+      var m = window.matchMedia;
+      return m('(hover: hover) and (pointer: fine)').matches && (m('(min-width: 861px)').matches || !navigator.maxTouchPoints);
+    } catch (e) { return false; }
+  }
     // champ de saisie du chat (textarea) : le clavier doit être détecté comme pour un champ texte
     function isText(el) { return !!el && ((el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'search' || el.type === 'url')) || el.id === 'msg'); }
     function fit() {
@@ -5913,6 +6066,7 @@
     document.head.appendChild(sc);
   }
   function applyLang(code) {
+    setTimeout(paintRejoin, 0);
     if (!I18N[code]) code = 'en';
     var L = I18N[code];
     curLang = code;
@@ -6449,6 +6603,7 @@
       var local = localStorage.getItem('samaraf-theme'), mine = +localStorage.getItem('samaraf-theme-ts') || 0;
       // mon choix sur cet appareil est plus récent que celui du compte : on le garde et on met le compte à jour
       if (d.uid && local && mine && themeTs(local) === mine && mine > themeTs(t)) { pushAccountTheme(); return; }
+      if (t) t = t.replace(/#7ee8d4/gi, '#8ab4ff');
       if (t && t !== '{}' && local !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
       if (w && localStorage.getItem('samaraf-wp') !== w) { localStorage.setItem('samaraf-wp', w); changed = true; }   // fond d'écran du compte
     } catch (err) {}
@@ -6613,7 +6768,7 @@
         try { window.history.pushState({ a2gRoom: 1 }, ''); roomPushed = true; } catch (e) {}
         return;
       }
-      closeRoom('', true);
+      closeRoom('', true, true);
     }
   });
   function pwToggle(inp, btn) {
@@ -6776,11 +6931,17 @@
     enterInviteMode(m[1], m[2]);
   });
   var tok = hashTok();
+  var back = readMine();
+  var backTok = '';
+  if (tok && !sess && back && back.tok === tok) { backTok = tok; tok = ''; }
+  if (!hm && !tok && !sess && !backTok) offerRejoin();
   if (hm) enterInviteMode(hm[1], hm[2]);
   else if (sess && (!tok || sess.s === tok)) restoreSession(sess);
   else if (tok) openLink(tok);
   else {
-    showHomeUrl();
+    // lien de ma propre salle : écran d'invitation si elle est ouverte dans un autre onglet, sinon « Revenir au salon »
+    if (backTok) openElsewhere(backTok).then(function (open) { if (open) openLink(backTok); else { showHomeUrl(); offerRejoin(); } });
+    else showHomeUrl();
     var jq = ''; try { jq = new URLSearchParams(location.search).get('join') || ''; } catch (e) {}
     if (/^[1-9][0-9]{8}$/.test(jq)) { $('room-id').value = fmtId(jq); $('home-error').textContent = ''; $('code').value = ''; $('code').focus(); }   // lien depuis « Mon profil » : ID prérempli, le code reste à saisir
     else { $('room-id').value = fmtId(lastJoinId()); $('code').value = lastJoinCode(); }

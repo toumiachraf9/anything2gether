@@ -1,0 +1,264 @@
+/* Amis et notifications (comptes connectés seulement).
+   friends.html : page complète (recherche, demandes, liste). Ailleurs : la cloche ouvre seulement les notifications (+ « inviter » dans une salle). */
+(function () {
+  var TXT = {
+    fr: { title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connecte-toi pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être ton ami', inv: 't’invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
+      search: 'Chercher un pseudo (ou pseudo#CODE)', nores: 'Aucun résultat.', add: 'Ajouter', sent: 'Demande envoyée', cancel: 'Annuler', friend: 'Déjà ami', mine: 'Mon nom à partager', copy: 'Copier', copied: 'Copié',
+      list: 'Mes amis', empty: 'Pas encore d’ami. Cherche un pseudo ci-dessus.', invite: 'Inviter', invited: 'Invité ✓', remove: 'Retirer', sure: 'Confirmer ?', hide: 'Ne pas apparaître dans la recherche',
+      err: 'Impossible pour le moment. Réessaie plus tard.', close: 'Fermer' },
+    en: { title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
+      search: 'Search a nickname (or nickname#CODE)', nores: 'No results.', add: 'Add', sent: 'Request sent', cancel: 'Cancel', friend: 'Already friends', mine: 'My name to share', copy: 'Copy', copied: 'Copied',
+      list: 'My friends', empty: 'No friends yet. Search a nickname above.', invite: 'Invite', invited: 'Invited ✓', remove: 'Remove', sure: 'Confirm?', hide: 'Do not show me in search',
+      err: 'Not possible right now. Try again later.', close: 'Close' },
+    ar: { title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
+      search: 'ابحث عن اسم مستعار', nores: 'لا توجد نتائج.', add: 'إضافة', sent: 'تم إرسال الطلب', cancel: 'إلغاء', friend: 'صديق بالفعل', mine: 'اسمي للمشاركة', copy: 'نسخ', copied: 'تم النسخ',
+      list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
+      err: 'تعذر ذلك الآن. حاول لاحقًا.', close: 'إغلاق' }
+  };
+  var LIFE = 30 * 60 * 1000;
+  var user = null, card = null, data = { requests: [], sent: [], friends: [], invites: [] }, cards = {}, off = null, results = null, seq = 0, seen = null, invited = {}, broken = false;
+  function T(k) { var l = (document.documentElement.lang || 'en').slice(0, 2); return (TXT[l] || TXT.en)[k]; }
+  var page = document.getElementById('fr-page'), authKnown = false;
+  function api() { return window.a2gSocial; }
+  function room() { return window.a2gRoom; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function btn(label, fn, cls) { var b = el('button', 'btn small' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', function () { fn(b); }); return b; }
+
+  var css = el('style');
+  css.textContent = '@media(max-width:700px){#room .topbar:has(.fr-inv:not([hidden])){flex-wrap:nowrap;gap:8px}#room .topbar:has(.fr-inv:not([hidden])) .status{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap}#room .topbar:has(.fr-inv:not([hidden])) button{flex:none}}' +
+    '.fr-inv{min-width:40px;min-height:40px;padding:6px 9px}.fr-inv[hidden]{display:none}.fr-inv svg{width:20px;height:20px;display:block}.fr-bell{position:relative;min-width:40px;min-height:40px;padding:6px 9px}.fr-bell[hidden]{display:none}.fr-bell svg{width:20px;height:20px;display:block}' +
+    '.fr-bell b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#ff5d73;color:#fff;font-size:11px;line-height:18px;text-align:center}' +
+    '.fr-back{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:14px}.fr-back[hidden]{display:none}' +
+    '.fr-box{width:100%;max-width:440px;max-height:90dvh;overflow:auto;background:#16181f;color:#f1f1f6;border:1px solid var(--accent);border-radius:16px;padding:14px;display:grid;gap:10px;align-content:start}' +
+    '.fr-head{display:flex;justify-content:space-between;align-items:center}.fr-box h3{margin:6px 0 0;font-size:14px;color:var(--accent)}' +
+    '.fr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fr-av{width:34px;height:34px;border-radius:50%;background:#2b2e3a center/cover;display:grid;place-items:center;font-weight:600;flex:none}' +
+    '.fr-who{flex:1;min-width:120px;display:grid;overflow-wrap:anywhere}.fr-who small{color:#a9a9b8}.fr-muted{color:#a9a9b8;font-size:13px;margin:0}' +
+    '.fr-box input[type=search]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #444a5c;background:#0f1116;color:inherit;font:inherit}' +
+    '.fr-page{display:grid;gap:10px;align-content:start}.fr-page h3{margin:6px 0 0;font-size:14px;color:var(--accent)}.fr-page .fr-muted{color:var(--muted)}.fr-page .fr-who small{color:var(--muted)}' +
+    '.fr-page input[type=search]{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit}' +
+    '.fr-page label.fr-row{flex-direction:row;flex-wrap:nowrap;align-items:center}.fr-page label.fr-row input{width:18px;height:18px;flex:none}' +
+    '.fr-link{color:var(--accent);text-align:center;padding:6px}.fr-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2001;background:#16181f;color:#f1f1f6;border:1px solid var(--accent);border-radius:12px;padding:10px 14px;max-width:90vw;cursor:pointer}';
+  document.head.appendChild(css);
+
+  /* ---- la cloche : accueil et salle ---- */
+  var BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+  var bells = [];
+  function makeBell(before) {
+    if (!before) return null;
+    var b = el('button', 'btn fr-bell'); b.type = 'button'; b.hidden = true; b.innerHTML = BELL; b.appendChild(el('b'));
+    b.addEventListener('click', function () { open('notif'); }); before.parentNode.insertBefore(b, before); bells.push(b);
+    return b;
+  }
+  makeBell(document.getElementById('acct-btn'));
+  var leave = document.getElementById('btn-leave'), rb = makeBell(leave);
+  var ib = null, mode = 'notif';   // bouton « Inviter un ami » : il n'existe que dans la salle
+  if (rb) {
+    ib = el('button', 'btn fr-inv'); ib.type = 'button'; ib.id = 'fr-invite'; ib.hidden = true;
+    ib.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/></svg>';
+    ib.addEventListener('click', function () { open('invite'); }); rb.parentNode.insertBefore(ib, rb);
+    ib.style.marginLeft = 'auto'; rb.style.marginLeft = '8px'; leave.style.marginLeft = '8px';
+  }
+
+  var back = el('div', 'fr-back'); back.id = 'fr-modal'; back.hidden = true;
+  var box = el('div', page ? 'fr-page' : 'fr-box');
+  var head = el('div', 'fr-head'), htitle = el('b'), hclose = btn('✕', close); head.appendChild(htitle); head.appendChild(hclose);
+  var top = el('div'), input = el('input'), found = el('div'), bottom = el('div'), msg = el('p', 'fr-muted');
+  input.type = 'search'; input.id = 'fr-search'; input.autocomplete = 'off'; input.maxLength = 30;
+  top.style.display = bottom.style.display = found.style.display = 'grid'; top.style.gap = bottom.style.gap = found.style.gap = '10px';
+  if (page) { [msg, top, input, found, bottom].forEach(function (n) { box.appendChild(n); }); page.appendChild(box); }
+  else {
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); back.appendChild(box); document.body.appendChild(back);
+    [head, msg, top, bottom].forEach(function (n) { box.appendChild(n); });
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !back.hidden) close(); });
+  }
+  var accMenu = document.getElementById('acct-profile'), accFr = null;     // « Mes amis » dans le menu du compte
+  if (accMenu) {
+    accFr = el('button', 'acct-item'); accFr.type = 'button'; accFr.id = 'acct-friends'; accFr.setAttribute('role', 'menuitem');
+    accFr.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M18 8v6M15 11h6"/></svg>';
+    accFr.appendChild(el('span'));
+    accFr.addEventListener('click', function () { location.href = 'friends.html'; });
+    accMenu.parentNode.insertBefore(accFr, accMenu.nextSibling);
+  }
+  var typeT = null;
+  input.addEventListener('input', function () { clearTimeout(typeT); typeT = setTimeout(search, 400); });
+
+  function open(m) { if (!user) return; mode = m || 'notif'; if (page) { window.scrollTo(0, 0); return; } msg.textContent = ''; back.hidden = false; paint(); }
+  function close() { back.hidden = true; }
+  function fail() { msg.textContent = T('err'); }
+  function run(p) { msg.textContent = ''; return Promise.resolve(p).catch(function (e) { console.warn('[amis]', e && e.code || e); fail(); throw e; }); }
+
+  function search() {
+    var q = input.value, n = ++seq;
+    if (q.trim().length < 2) { results = null; paint(); return; }
+    api().search(q).then(function (r) {
+      if (n !== seq) return;
+      results = r; r.forEach(function (c) { cards[c.uid] = c; }); paint();
+    }).catch(fail);
+  }
+  function need(uid) {                     // fiche (pseudo, photo) d'un autre compte, lue une fois
+    if (cards[uid] !== undefined) return;
+    cards[uid] = null;
+    api().card(uid).then(function (c) { cards[uid] = c || { uid: uid, name: '?', tag: '', avatar: '' }; paint(); }).catch(function () { delete cards[uid]; });
+  }
+  function who(uid, sub) {
+    need(uid);
+    var c = cards[uid] || { name: '…', tag: '', avatar: '' };
+    var row = el('div', 'fr-row'), av = el('span', 'fr-av'), txt = el('span', 'fr-who');
+    if (/^(data:image\/(jpeg|png|webp);base64,|https:\/\/lh3\.googleusercontent\.com\/)[^"')\s]+$/.test(c.avatar)) av.style.backgroundImage = 'url("' + c.avatar + '")';
+    else av.textContent = (c.name || '?').charAt(0).toUpperCase();
+    txt.appendChild(el('span', '', c.name)); txt.appendChild(el('small', '', sub || (c.tag ? '#' + c.tag : '')));
+    row.appendChild(av); row.appendChild(txt);
+    return row;
+  }
+  function freshInvites() { return data.invites.filter(function (i) { return Date.now() - i.at < LIFE && /^[A-Za-z0-9]{12}$/.test(i.room) && data.friends.indexOf(i.from) >= 0; }); }
+
+  function joinRoomOf(inv) {
+    var tok = inv.room;
+    api().dropInvite(inv.from);
+    close();
+    if (room() && room().token && room().token() === tok) return;
+    if (page || document.body.classList.contains('in-room')) {   // depuis la page Amis ou une autre salle : on (re)charge l'application, puis on entre
+      try { sessionStorage.setItem('a2g-invite', tok); sessionStorage.setItem('a2g-invite-name', user.name || ''); } catch (e) {}
+      location.assign('app.html' + location.search);
+    } else if (room() && room().joinInvite) room().joinInvite(tok, user.name);
+  }
+
+  function paint() {
+    var inv = freshInvites(), count = data.requests.length + inv.length;
+    bells.forEach(function (b) {
+      b.hidden = !user; b.title = T('bell'); b.setAttribute('aria-label', T('bell') + (count ? ' (' + count + ')' : ''));
+      var n = b.querySelector('b'); n.textContent = count > 9 ? '9+' : String(count); n.hidden = !count;
+    });
+    if (ib) { ib.hidden = !user; ib.title = T('invTitle'); ib.setAttribute('aria-label', T('invTitle')); }
+    if (accFr) accFr.querySelector('span').textContent = T('manage');
+    if (page) {
+      var h = document.getElementById('fr-title'); if (h) h.textContent = T('title');
+      input.hidden = !user;
+      if (!user) {
+        top.textContent = found.textContent = bottom.textContent = '';
+        top.appendChild(el('p', 'fr-muted', authKnown ? T('login') : T('wait')));
+        if (authKnown) { var a = el('a', 'fr-link', T('signin')); a.href = 'login.html'; top.appendChild(a); }
+        return;
+      }
+    } else if (back.hidden) return;
+    if (broken) msg.textContent = T('err');   // ex. règles Firebase pas encore publiées : le dire au lieu d'afficher une liste vide
+    var here = !page && document.body.classList.contains('in-room');
+    htitle.textContent = T(mode === 'invite' ? 'invTitle' : 'notif'); hclose.setAttribute('aria-label', T('close')); input.placeholder = T('search'); box.dir = (document.documentElement.lang || '').slice(0, 2) === 'ar' ? 'rtl' : 'ltr';
+
+    top.textContent = '';
+    top.style.display = mode === 'invite' ? 'none' : 'grid';
+    if (page) top.appendChild(el('h3', '', T('notif')));
+    if (mode !== 'invite' && !count) top.appendChild(el('p', 'fr-muted', T('none')));
+    inv.forEach(function (i) {
+      var row = who(i.from, T('inv'));
+      row.appendChild(btn(T('join'), function () { joinRoomOf(i); }, 'primary'));
+      row.appendChild(btn('✕', function () { run(api().dropInvite(i.from)); }));
+      top.appendChild(row);
+    });
+    data.requests.forEach(function (uid) {
+      var row = who(uid, T('wants'));
+      row.appendChild(btn(T('ok'), function (b) { b.disabled = true; run(api().accept(uid)); }, 'primary'));
+      row.appendChild(btn(T('no'), function (b) { b.disabled = true; run(api().refuse(uid)); }));
+      top.appendChild(row);
+    });
+
+    found.textContent = '';
+    if (results) {
+      if (!results.length) found.appendChild(el('p', 'fr-muted', T('nores')));
+      results.forEach(function (c) {
+        var row = who(c.uid);
+        if (data.friends.indexOf(c.uid) >= 0) row.appendChild(el('small', 'fr-muted', T('friend')));
+        else if (data.sent.indexOf(c.uid) >= 0) {
+          row.appendChild(el('small', 'fr-muted', T('sent')));
+          row.appendChild(btn(T('cancel'), function () { run(api().cancel(c.uid)); }));
+        } else row.appendChild(btn(T('add'), function (b) { b.disabled = true; run(api().request(c.uid)); }, 'primary'));
+        found.appendChild(row);
+      });
+    }
+
+    bottom.textContent = '';
+    var tok = here && room() && room().token ? room().token() : '';
+    if (!page) {                                  // panneaux : « inviter » (salle) ou notifications ; la gestion des amis est sur la page
+      if (mode === 'invite') {
+        if (!tok) { close(); return; }
+        if (!data.friends.length) bottom.appendChild(el('p', 'fr-muted', T('noFriend')));
+      } else {
+        if (!here) { var lk = el('a', 'fr-link', T('manage') + ' →'); lk.href = 'friends.html'; bottom.appendChild(lk); }
+        return;
+      }
+    } else {
+      bottom.appendChild(el('h3', '', T('list')));
+      if (!data.friends.length) bottom.appendChild(el('p', 'fr-muted', T('empty')));
+    }
+    data.friends.forEach(function (uid) {
+      var row = who(uid);
+      if (tok) {
+        var done = invited[uid + tok];
+        var ib = btn(done ? T('invited') : T('invite'), function (b) {
+          b.disabled = true;
+          run(api().invite(uid, tok)).then(function () { invited[uid + tok] = 1; paint(); }, function () { b.disabled = false; });
+        }, 'primary');
+        ib.disabled = !!done; row.appendChild(ib);
+      }
+      if (page) row.appendChild(btn(T('remove'), function (b) {       // deux touches pour éviter une suppression par erreur
+        if (b.dataset.sure) run(api().unfriend(uid)); else { b.dataset.sure = '1'; b.textContent = T('sure'); }
+      }));
+      bottom.appendChild(row);
+    });
+    if (page && card) {
+      bottom.appendChild(el('h3', '', T('mine')));
+      var me = el('div', 'fr-row'); me.id = 'fr-me'; var full = card.name + '#' + card.tag;
+      me.appendChild(el('span', 'fr-who', full));
+      me.appendChild(btn(T('copy'), function (b) { if (navigator.clipboard) navigator.clipboard.writeText(full).then(function () { b.textContent = T('copied'); }, function () {}); }));
+      bottom.appendChild(me);
+      var lab = el('label', 'fr-row'); lab.id = 'fr-hidelab'; var ck = el('input'); ck.type = 'checkbox'; ck.id = 'fr-hide'; ck.checked = !!card.hidden;
+      ck.addEventListener('change', function () { var on = ck.checked; card.hidden = on; run(api().setHidden(on)).catch(function () { card.hidden = !on; paint(); }); });
+      lab.appendChild(ck); lab.appendChild(el('span', '', T('hide'))); bottom.appendChild(lab);
+    }
+  }
+
+  function toast(text) {
+    var t = el('div', 'fr-toast', text);
+    t.addEventListener('click', function () { t.remove(); open('notif'); });
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 8000);
+  }
+  function announce() {                    // petit message quand une demande ou une invitation arrive
+    var now = data.requests.map(function (u) { return { id: 'r' + u, uid: u, k: 'wants' }; })
+      .concat(freshInvites().map(function (i) { return { id: 'i' + i.from + i.at, uid: i.from, k: 'inv' }; }));
+    now.forEach(function (n) {
+      if (seen && seen[n.id]) return;
+      api().card(n.uid).then(function (c) { if (c) { cards[n.uid] = c; if (!page && back.hidden) toast(c.name + ' ' + T(n.k)); paint(); } }).catch(function () {});
+    });
+    seen = seen || {}; now.forEach(function (n) { seen[n.id] = 1; });
+  }
+
+  var myUid = '', lastKey = '';
+  function setUser(u) {
+    user = u; authKnown = true;
+    if (accFr) accFr.hidden = !u;
+    if (!u) {
+      if (off) off(); off = null; myUid = ''; lastKey = ''; card = null; cards = {}; results = null; seen = null;
+      data = { requests: [], sent: [], friends: [], invites: [] }; input.value = ''; close(); paint(); return;
+    }
+    var key = u.uid + '|' + u.name + '|' + (u.avatar || '').length;
+    if (!api() || u.profLoaded === false || key === lastKey) { paint(); return; }
+    lastKey = key;
+    api().ensureCard().then(function (c) {
+      card = c; broken = false;
+      if (myUid !== u.uid) {
+        if (off) off(); myUid = u.uid; seen = null;
+        off = api().watch(function (st) { data = st; announce(); paint(); }, fail);
+      }
+      paint();
+    }).catch(function (e) { lastKey = ''; broken = true; console.warn('[amis]', e && e.code || e); paint(); });
+  }
+  window.addEventListener('a2g-user', function (e) { setUser(e.detail); });
+  if (window.__a2gUser) setUser(window.__a2gUser);
+  new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  setInterval(paint.bind(null), 60000);                     // les invitations expirent après 30 minutes
+
+  // invitation acceptée depuis une autre salle : la page s'est rechargée, on entre maintenant
+  var pend = null; if (!page) try { pend = sessionStorage.getItem('a2g-invite'); sessionStorage.removeItem('a2g-invite'); } catch (e) {}
+  if (pend && room() && room().joinInvite) { var n = ''; try { n = sessionStorage.getItem('a2g-invite-name') || JSON.parse(localStorage.getItem('a2g-mine') || '{}').name || ''; sessionStorage.removeItem('a2g-invite-name'); } catch (e) {} room().joinInvite(pend, n); }
+})();

@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
-<link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/app.html">
+<link rel="canonical" href="https://toumiachraf9.github.io/anything2gether/app.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="anything2gether">
 <meta property="og:locale" content="en_US">
@@ -13,16 +13,16 @@
 <meta property="og:locale:alternate" content="ar_AR">
 <meta property="og:title" content="anything2gether: watch videos together">
 <meta property="og:description" content="Watch public videos together, in sync, with a chat. Free, and videos are not stored on our servers.">
-<meta property="og:url" content="https://toumiachraf9.github.io/samarafseries/app.html">
-<meta property="og:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
+<meta property="og:url" content="https://toumiachraf9.github.io/anything2gether/app.html">
+<meta property="og:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@anything2gether">
 <meta name="twitter:title" content="anything2gether: watch videos together">
 <meta name="twitter:description" content="Watch public videos together, in sync, with a chat. Free, and videos are not stored on our servers.">
-<meta name="twitter:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
-<meta name="theme-color" content="#12111a">
+<meta name="twitter:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
+<meta name="theme-color" content="#021b2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" id="app-icon" href="assets/icon-02-02f68231.png">
@@ -37,6 +37,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js" crossorigin>
+<script src="js/theme-blue.js?v=f429d843"></script>
 <script src="js/fonts-async.js?v=c955a2be"></script>
 <noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <script src="js/img-fallback.js"></script>
@@ -50,7 +51,7 @@
     --pa: .5;
     --panel: rgba(27, 25, 38, var(--pa));
     --panel-2: rgba(36, 33, 47, calc(var(--pa) + .1));
-    --bg-grad: linear-gradient(160deg, #12111a, #1f1a33, #33203a);
+    --bg-grad: linear-gradient(170deg, #021b2e, #0b4f6c, #20a4a8);
     --dim: .2;
     --line: #342f44;
     --fg: #efecf6;
@@ -1275,6 +1276,11 @@
   .reacts span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
   .qlink { display: flex; gap: 6px; margin: 8px 0; }
   .qlink input { flex: 1; min-width: 0; }
+  #home #cards .card.rejoin { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 20px 16px; }
+  #home #cards .card.rejoin[hidden] { display: none; }
+  html body #home #cards > #rejoin:not([hidden]) ~ #card-create, html body #home #cards > #rejoin:not([hidden]) ~ #card-join { display: none !important; }
+  .rejoin-id { font-size: 20px; letter-spacing: .08em; }
+  #home #cards .card.rejoin .btn.primary { justify-self: center; margin: 0 auto; width: 100%; max-width: 220px; min-height: 48px; }
   .hist { margin: 12px auto 0; max-width: 520px; }
   .hist h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
   .hist-list { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1916,6 +1922,12 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   </div>
   <div class="home-wrap">
     <div class="cards" id="cards">
+      <section class="card rejoin" id="rejoin" data-step="1" hidden>
+        <b id="rejoin-title"></b>
+        <span class="rejoin-id" id="rejoin-id"></span>
+        <button class="btn primary" id="rejoin-go" type="button"></button>
+        <button class="linkbtn" id="rejoin-x" type="button"></button>
+      </section>
       <section class="card" id="card-create" data-step="1">
         <div class="ptabs" role="tablist"><button type="button" role="tab" id="tab-create" aria-selected="true" data-i18n="create_h">Create a room</button><button type="button" role="tab" id="tab-join" aria-selected="false" data-i18n="join_h">Join a room</button></div>
         <div class="field namefield">
@@ -2369,7 +2381,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   </div>
 </div>
 <script src="js/i18n-early.js"></script>
-<script src="js/app-1.js?v=6b59afd6"></script>
+<script src="js/app-1.js?v=41ce3ded"></script>
 
 <script src="js/devpanel.js?v=a380c1eb"></script>
 <script src="js/app-2.js?v=99b16a1c"></script>
@@ -2378,9 +2390,10 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
 <script src="js/wheel.js?v=ac0f65f9"></script>
 <script src="js/games.js?v=64e8448e"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=855a8a07"></script>
+<script src="js/app-3.js?v=9cd11669"></script>
 <script src="js/settings-drawer.js?v=b0770e9d"></script>
-<script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
+<script src="js/friends.js?v=5cefb2c7"></script>
+<script type="module" src="js/app-4-module.js?v=9d39e918"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
   #home .namefield input[type="text"] { flex: 0 1 auto; min-width: 0; padding-left: 2px; padding-right: 2px; }
@@ -2448,7 +2461,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   #home #cards .tchk { gap: 12px; font-size: 14px; }
   #home #cards .tchk input { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: rgba(255, 255, 255, .16); cursor: pointer; transition: background .2s; }
   #home #cards .tchk input::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
-  #home #cards .tchk input:checked { background: #88b2ff; }
+  #home #cards .tchk input:checked { background: var(--accent); }
   #home #cards .tchk input:checked::after { transform: translateX(18px); }
   html[dir=rtl] #home #cards .tchk input:checked::after { transform: translateX(-18px); }
   #home #cards .tchk input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2606,7 +2619,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   #home .ptabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); flex: none; width: 100%; box-sizing: border-box; }
   #home .ptabs[hidden] { display: none; }
   #home .ptabs button { flex: 1; min-width: 0; height: 36px; border: 0; border-radius: 999px; background: none; color: var(--fg); opacity: .65; font: 600 13.5px/1.1 var(--f-display); cursor: pointer; }
-  #home .ptabs button[aria-selected="true"] { opacity: 1; color: #0b1020; background: linear-gradient(180deg, #9cc0ff, #88b2ff); box-shadow: 0 0 14px rgba(138, 180, 255, .45); }
+  #home .ptabs button[aria-selected="true"] { opacity: 1; color: #0b1020; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: 0 0 14px rgba(138, 180, 255, .45); }
   html body #home #cards > .card[data-step="2"] > .ptabs { display: none; }
   html body #home.has-tabs #cards > .card[data-step="1"] > .choose-back { display: none !important; }
   html body #home.has-tabs #cards > .card[data-step="2"] > .choose-back { position: static !important; align-self: flex-start; flex: none; width: 32px; height: 32px; margin: 0 0 -4px; }
@@ -2636,7 +2649,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   html body #home #cards > .card[data-step="1"] > .next { grid-column: 2; width: auto !important; min-width: 92px; height: 48px !important; min-height: 48px !important; margin: 0 !important; padding: 0 14px !important; }
   html body #home #cards > .card .next::after { content: " \2192"; white-space: pre; }
   html[dir="rtl"] body #home #cards > .card .next::after { content: " \2190"; }
-  html body #home #cards .btn.primary { background: linear-gradient(180deg, #9cc0ff, #88b2ff); color: #0b1020; }
+  html body #home #cards .btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); color: #0b1020; }
   html body #home #cards .btn.primary.idle { opacity: .6; }
   /* étape 2 */
   html body #home #cards > .card[data-step="2"] .btn.primary { min-height: 44px !important; margin: 0 !important; flex: none; }
@@ -2696,7 +2709,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   html body #home .ptabs button { position: relative; isolation: isolate; }
   html body #home .ptabs button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; }
   html body #home .ptabs button[aria-selected="true"] { background: none; box-shadow: none; color: #0b1020; }
-  html body #home .ptabs button[aria-selected="true"]::before { background: linear-gradient(180deg, #9cc0ff, #88b2ff); box-shadow: 0 0 14px rgba(138, 180, 255, .45); }
+  html body #home .ptabs button[aria-selected="true"]::before { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent)); box-shadow: 0 0 14px rgba(138, 180, 255, .45); }
   @media (prefers-reduced-motion: no-preference) {
     html body #home #cards button, html body #home #home-retry, #home .recent button, #hist button { transition: scale .12s ease, box-shadow .2s ease, filter .2s ease, opacity .2s ease; }
     html body #home #cards button:not(:disabled):active, #hist button:active, html body #home #home-retry:active { scale: .96; }
@@ -2758,5 +2771,6 @@ html body #home #cards > .card > button.choose-back.choose-back.wait::after { co
 <script src="js/panel-tabs.js?v=d4e71f4a"></script>
 <script src="js/panel-anim.js?v=11427eb0"></script>
 <script src="js/home-error.js?v=994f633b"></script>
+<script src="js/tour.js?v=4e6f6212"></script>
 </body>
 </html>

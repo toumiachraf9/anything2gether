@@ -5,14 +5,14 @@
   var PRESETS = [
     { n: "Nuit", c: ["#12111a", "#1f1a33", "#12111a"], a: 360, ac: "#8ab4ff", d: 20 },
     { n: "Coucher de soleil", c: ["#2b1055", "#c0392b", "#ff9a3c"], a: 160, ac: "#ffd166", d: 20 },
-    { n: "Océan", c: ["#021b2e", "#0b4f6c", "#20a4a8"], a: 170, ac: "#7ee8d4", d: 20 },
+    { n: "Océan", c: ["#021b2e", "#0b4f6c", "#20a4a8"], a: 170, ac: "#8ab4ff", d: 20 },
     { n: "Aurore", c: ["#0f2027", "#2c5364", "#7b2ff7"], a: 150, ac: "#5fd3c4", d: 20 },
     { n: "Forêt", c: ["#0b1a12", "#1e4d2b", "#7a9e3a"], a: 165, ac: "#c8f26b", d: 20 },
     { n: "Rose néon", c: ["#1a0a2e", "#7a1fa2", "#ff3d81"], a: 155, ac: "#ff8fb8", d: 20 },
     { n: "Braise", c: ["#140806", "#5c1a0b", "#d9480f"], a: 165, ac: "#8ab4ff", d: 20 },
     { n: "Minuit", c: ["#05060f", "#10204a", "#3a2a7a"], a: 160, ac: "#8ab4ff", d: 20 }
   ];
-  var DEF = { v: 3, c: PRESETS[0].c.slice(), a: PRESETS[0].a, ac: PRESETS[0].ac, d: 20, p: 50, fit: "cover", ts: 0, wpId: "", sync: true, amb: true, ambSet: "classic" };
+  var DEF = { v: 3, c: PRESETS[2].c.slice(), a: PRESETS[2].a, ac: PRESETS[2].ac, d: 20, p: 50, fit: "cover", ts: 0, wpId: "", sync: true, amb: true, ambSet: "ocean" };
   var theme = JSON.parse(JSON.stringify(DEF)), wp = null, opener = null;
   var wpHave = "", send = null, getConns = function () { return []; }, notifyFn = null, amHost = function () { return false; }, pushT = null, wpBuf = null;
   var sendingWp = false, queuedWp = false, lastNote = 0, lastSent = { id: "", at: 0 }, CH = 30000;
