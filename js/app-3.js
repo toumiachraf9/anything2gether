@@ -2074,17 +2074,12 @@
     if (!pageInBackground()) return;
     unread++; document.title = '(' + unread + ') ' + baseTitle;
     if (chatCfg.sound) playPing();
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        var n = new Notification(who + ' · anything2gether', { body: text, tag: 'samaraf-chat', icon: $('app-icon').href });
-        n.onclick = function () { window.focus(); n.close(); };
-      } catch (e) {}
-    }
+    if (window.a2gPush) window.a2gPush.show(who + ' · anything2gether', text, 'samaraf-chat');
   }
   function clearUnread() { if (!pageInBackground()) { unread = 0; document.title = baseTitle; } }
   document.addEventListener('visibilitychange', clearUnread);
   window.addEventListener('focus', clearUnread);
-  // au premier clic sur la page : demande l'autorisation des notifications et prépare le son
+  // au premier clic sur la page : prépare le son
   document.addEventListener('pointerdown', function arm() {
     document.removeEventListener('pointerdown', arm);
     try { getAudio(); } catch (e) {}
@@ -2467,7 +2462,6 @@
     if (multi.active && isHost) { c.send({ t: 'multi', a: multi.a, b: multi.b }); c.send({ t: 'mmute', k: 'A', on: !!multi.mutedA }); c.send({ t: 'mmute', k: 'B', on: !!multi.mutedB }); }
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
-    var thm = window.__theme && window.__theme.snapshot(); if (thm) c.send(thm);
     if (isHost && history.length) sendHistory(c);
   }
   function handle(d, c) {
@@ -2669,7 +2663,6 @@
       case 'mmute': if (multi.active) mSetLocalMute(d.k, d.on, false); break;
       case 'spotstop': if (!isHost && spot.active) stopSpot(false); break;
       case 'yths': onYtHeartbeat(d); break;
-      case 'theme': case 'wpneed': case 'wpchunk': if (window.__theme) window.__theme.receive(d, c.peerName); break;
       case 'clear': pClear(true); break;
       case 'ytstop': if (yt.active) { stopYT(true); addMsg('', (d.name || tr('m_your_friend')) + tr('m_yt_stop_rest'), 'sys'); } break;
     }
@@ -5871,9 +5864,11 @@
   $('cfg-font').addEventListener('change', function () { chatCfg.font = this.value; saveChatCfg(); applyChatCfg(); });
   $('cfg-times').addEventListener('change', function () { chatCfg.times = this.checked; saveChatCfg(); applyChatCfg(); });
   $('cfg-clear').addEventListener('click', function () {
-    if (!confirm('Effacer les messages affichés sur cet écran ? Vos amis gardent les leurs.')) return;
-    msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
-    lastWho = null; lastDayKey = null; awayCount = 0; setCfgPop(false); updateJump();
+    window.a2gAsk('clear').then(function (ok) {
+      if (!ok) return;
+      msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
+      lastWho = null; lastDayKey = null; awayCount = 0; setCfgPop(false); updateJump();
+    });
   });
 
   // icône ↩ au survol d'un message (ordinateur uniquement ; sur téléphone : appui long)
@@ -6011,7 +6006,6 @@
     if (f) loadFile(f);
   });
 
-  if (window.__theme) window.__theme.bind(broadcast, openConns, function (t) { addMsg('', t, 'sys'); }, function () { return isHost; });
 
   /* ---------- clavier du téléphone ----------
      Deux cas :

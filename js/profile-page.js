@@ -202,7 +202,7 @@
       .catch(function () { busy(btn, false); setStatus('prof-theme-msg', T.theme_err, 'err'); });
   });
   // thème par défaut du site (Nuit) : rétabli sur cet appareil, puis enregistré sur le compte s'il est connecté
-  var THEME_DEFAULT = { amb: true, ambSet: 'ocean', c: ['#021b2e', '#0b4f6c', '#20a4a8'], a: 170, ac: '#8ab4ff', d: 20, p: 50, fit: 'cover', ts: 0, wpId: '', sync: true };
+  var THEME_DEFAULT = { amb: true, ambSet: 'ocean', c: ['#0b0d11', '#1c1f26', '#2a2e38'], a: 170, ac: '#f4f5f7', d: 20, p: 50, fit: 'cover', ts: 0, wpId: '', sync: true };
   $('prof-theme-def').addEventListener('click', function () {
     var btn = this, now = Date.now(), json = JSON.stringify(Object.assign({}, THEME_DEFAULT, { ts: now }));
     try { localStorage.setItem('samaraf-theme', json); localStorage.setItem('samaraf-theme-ts', String(now)); localStorage.removeItem('samaraf-wp'); } catch (e) {}

@@ -166,6 +166,7 @@
         var inc = await list('friendReq', [F.where('to', '==', uid)]);
         if (inc.some(function (d) { return d.data().from === to; })) return window.a2gSocial.accept(to);   // il m'avait déjà demandé
         await F.setDoc(ref('friendReq', uid + '_' + to), { from: uid, to: to, at: Date.now() });
+        if (window.a2gPush) window.a2gPush.send('req', to);
       },
       accept: async function (from) {
         var uid = me();
@@ -179,11 +180,11 @@
         await F.deleteDoc(ref('friends', pairId(uid, other)));
         await drop('invites', uid + '_' + other); await drop('invites', other + '_' + uid);
       },
-      invite: function (to, room) { var uid = me(); return F.setDoc(ref('invites', uid + '_' + to), { from: uid, to: to, room: room, at: Date.now() }); },
+      invite: function (to, room) { var uid = me(); return F.setDoc(ref('invites', uid + '_' + to), { from: uid, to: to, room: room, at: Date.now() }).then(function () { if (window.a2gPush) window.a2gPush.send('inv', to); }); },
       dropInvite: function (from) { return drop('invites', from + '_' + me()); },
       // écoute en direct ; cb reçoit { requests, sent, friends, invites }
       watch: function (cb, err) {
-        var uid = me(), st = { requests: null, sent: null, friends: null, invites: null };
+        var uid = me(), st = { requests: null, sent: null, friends: null, invites: null, since: {} };
         function on(key, c, cond, map) {
           return F.onSnapshot(F.query(F.collection(db, c), cond), function (q) {
             st[key] = q.docs.map(function (d) { return map(d.data()); });
@@ -193,7 +194,7 @@
         var offs = [
           on('requests', 'friendReq', F.where('to', '==', uid), function (x) { return x.from; }),
           on('sent', 'friendReq', F.where('from', '==', uid), function (x) { return x.to; }),
-          on('friends', 'friends', F.where('users', 'array-contains', uid), function (x) { return x.users[0] === uid ? x.users[1] : x.users[0]; }),
+          on('friends', 'friends', F.where('users', 'array-contains', uid), function (x) { var o = x.users[0] === uid ? x.users[1] : x.users[0]; st.since[o] = x.at; return o; }),
           on('invites', 'invites', F.where('to', '==', uid), function (x) { return { from: x.from, room: x.room, at: x.at }; })
         ];
         return function () { offs.forEach(function (f) { f(); }); };
@@ -210,6 +211,7 @@
       }
     };
 
+    window.a2gToken = function () { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(''); };
     window.dispatchEvent(new Event('a2g-auth-ready'));
 
     // YouTube (lecture seule) : abonnements -> vidéos de moins de 60 s (Shorts)

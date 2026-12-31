@@ -392,7 +392,7 @@
   }
 
   // thème : mêmes réglages que dans la salle (couleurs, angle, accent, transparence)
-  var theme = { c: ['#021b2e', '#0b4f6c', '#20a4a8'], a: 170, ac: '#8ab4ff', p: 80 };
+  var theme = { c: ['#0b0d11', '#1c1f26', '#2a2e38'], a: 170, ac: '#f4f5f7', p: 80 };
   try {
     var raw = localStorage.getItem('samaraf-theme');
     if (raw) { var x = JSON.parse(raw); if (x && x.c && x.c.length === 3) theme = { c: x.c, a: x.a, ac: x.ac, p: x.p }; }

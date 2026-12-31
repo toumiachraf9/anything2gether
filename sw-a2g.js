@@ -4,7 +4,7 @@
       Pages HTML : réseau d'abord (toujours à jour), cache en secours. Autres fichiers du site : cache d'abord, mis à jour en arrière-plan.
       Les vidéos, les requêtes partielles et tout ce qui vient d'un autre site ne sont jamais mis en cache.
    Pour forcer un rechargement de tout le cache après une mise en ligne, changer CACHE ci-dessous. */
-var CACHE = 'a2g-shell-v34';
+var CACHE = 'a2g-shell-v38';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -73,4 +73,28 @@ self.addEventListener('fetch', function (e) {
     var versioned = /(?:^|&)v=/.test(u.search.slice(1)) || /\/assets\//.test(u.pathname);
     e.respondWith(versioned ? cacheFirst(req) : networkFirst(req));
   }
+});
+
+/* ---------- notifications (amis, invitations) envoyées par le Worker « a2g-salles » ---------- */
+var PUSH_TXT = {
+  fr: { inv: 'vous invite dans sa salle', req: 'veut être votre ami' },
+  en: { inv: 'invites you to their room', req: 'wants to be your friend' },
+  ar: { inv: 'يدعوك إلى غرفته', req: 'يريد أن يكون صديقك' }
+};
+self.addEventListener('push', function (e) {
+  var d = {}; try { d = e.data.json(); } catch (x) {}
+  var t = PUSH_TXT[d.l] || PUSH_TXT.en, k = d.k === 'inv' ? 'inv' : 'req';
+  e.waitUntil(self.registration.showNotification('anything2gether', {
+    body: String(d.n || '?').slice(0, 20) + ' ' + t[k], tag: 'a2g-' + k + '-' + (d.f || ''), renotify: true,
+    icon: 'assets/icon-512.png', vibrate: [150, 80, 150], data: { url: 'friends.html' }
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    var mine = list.filter(function (c) { return c.url.indexOf(self.registration.scope) === 0; });
+    if (mine.length) return mine[0].focus();       // ne jamais recharger une page ouverte (on quitterait la salle)
+    return self.clients.openWindow(url || 'app.html');
+  }));
 });

@@ -9,9 +9,11 @@
     var t = null, wp = null;
     try { t = JSON.parse(localStorage.getItem('samaraf-theme') || 'null'); wp = localStorage.getItem('samaraf-wp'); } catch (e) {}
     if (!wp || wp.indexOf('data:image/') !== 0) wp = null;
-    t = t || { c: ['#021b2e', '#0b4f6c', '#20a4a8'], a: 170, ac: '#8ab4ff', d: 20, p: 50, amb: true, ambSet: 'ocean' };
+    t = t || { c: ['#0b0d11', '#1c1f26', '#2a2e38'], a: 170, ac: '#f4f5f7', d: 20, p: 50, amb: true, ambSet: 'ocean' };
     var r = document.documentElement.style;
     if (Array.isArray(t.c) && t.c.length >= 3 && t.c.slice(0, 3).every(hex)) {
+      if (window.a2gSkin) window.a2gSkin(t.c.slice(0, 3));
+      t.c.slice(0, 3).forEach(function (c, i) { r.setProperty('--tc' + i, c); });
       r.setProperty('--bg-grad', 'linear-gradient(' + num(t.a, 0, 360, 170) + 'deg,' + t.c.slice(0, 3).join(',') + ')');
       var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.c[0]);
     }
@@ -30,18 +32,20 @@
     if (box) box.remove();
     clearInterval(timer);
     if (!amb) return;
-    var name = Object.prototype.hasOwnProperty.call(SETS, t.ambSet) ? t.ambSet : 'classic', pos = 0;
+    var name = Object.prototype.hasOwnProperty.call(SETS, t.ambSet) ? t.ambSet : 'classic';
+    var pos = window.a2gAmbPos(SETS[name].length);
     box = document.createElement('div'); box.className = 'amb on' + (name !== 'classic' ? ' color' : '');
     SETS[name].forEach(function (u, i) {
-      var s = document.createElement('div'); s.className = 'amb-s' + (i ? '' : ' vis');
+      var s = document.createElement('div'); s.className = 'amb-s' + (i === pos ? ' vis' : '');
       s.style.backgroundImage = 'url("assets/ambiance/' + u + '")'; box.appendChild(s);
     });
     bg.insertBefore(box, bg.querySelector('.dim'));
+    window.a2gAmbResume(box);
     timer = setInterval(function () {
       if (document.hidden) return;
-      pos = (pos + 1) % box.children.length;
+      var p = window.a2gAmbPos(box.children.length); if (p === pos) return; pos = p;
       Array.prototype.forEach.call(box.children, function (s, i) { s.classList.toggle('vis', i === pos); });
-    }, 40000);
+    }, 1000);
   }
   apply();
   window.addEventListener('storage', function (e) { if (e.key === 'samaraf-theme' || e.key === 'samaraf-wp') apply(); });

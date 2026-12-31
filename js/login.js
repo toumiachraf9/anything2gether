@@ -6,7 +6,7 @@
 
   // couleurs choisies par l'utilisateur sur le site
   try {
-    var t = JSON.parse(localStorage.getItem('samaraf-theme') || 'null') || { c: ['#021b2e', '#0b4f6c', '#20a4a8'], a: 170, ac: '#8ab4ff', p: 50 };   // mêmes couleurs par défaut que le site
+    var t = JSON.parse(localStorage.getItem('samaraf-theme') || 'null') || { c: ['#0b0d11', '#1c1f26', '#2a2e38'], a: 170, ac: '#f4f5f7', p: 50 };   // mêmes couleurs par défaut que le site
     var hex = function (s) { return typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s); };
     if (t) {
       var r = document.documentElement.style;

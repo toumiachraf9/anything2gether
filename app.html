@@ -22,8 +22,9 @@
 <meta name="twitter:title" content="anything2gether: watch videos together">
 <meta name="twitter:description" content="Watch public videos together, in sync, with a chat. Free, and videos are not stored on our servers.">
 <meta name="twitter:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
-<meta name="theme-color" content="#021b2e">
+<meta name="theme-color" content="#0b0d11">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="js/installed.js?v=44344145"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" id="app-icon" href="assets/icon-02-02f68231.png">
 <link rel="preload" as="image" href="assets/icon-02-02f68231.png">
@@ -37,7 +38,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js" crossorigin>
-<script src="js/theme-blue.js?v=f429d843"></script>
+<script src="js/theme-blue.js?v=d4eb9376"></script>
 <script src="js/fonts-async.js?v=c955a2be"></script>
 <noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <script src="js/img-fallback.js"></script>
@@ -51,12 +52,12 @@
     --pa: .5;
     --panel: rgba(27, 25, 38, var(--pa));
     --panel-2: rgba(36, 33, 47, calc(var(--pa) + .1));
-    --bg-grad: linear-gradient(170deg, #021b2e, #0b4f6c, #20a4a8);
+    --bg-grad: linear-gradient(170deg, #0b0d11, #1c1f26, #2a2e38);
     --dim: .2;
     --line: #342f44;
     --fg: #efecf6;
     --muted: #aaa4be;
-    --accent: #8ab4ff;
+    --accent: #f4f5f7;
     --accent-ink: #0b1020;
     --peer: #5fd3c4;
     --danger: #ff7a7a;
@@ -871,6 +872,7 @@
   .home-acct { display: flex; align-items: center; gap: 8px; }
   .lang-sel { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(18, 17, 26, 0.6); color: #fff; max-width: 130px; }
   .lang-sel option { background: #1b1926; color: #fff; }
+  #home #lang-sel { display: none !important; }   /* la langue se choisit dans le menu ☰ ; la liste reste dans la page car le menu la lit */
   .how { margin-top: 16px; }
   .gmsg { font-size: 14px; margin: 6px 0; }
   .grow { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
@@ -1888,7 +1890,26 @@ html body #intro-box .promo-vp { margin: 0; flex: none; width: min(960px, 100%, 
 html body #intro-box .promo-vp:fullscreen { width: 100%; height: 100%; }
 html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 12px; inset-inline-start: auto; z-index: 6; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 999px; font-size: 18px; opacity: 1; pointer-events: auto; }
 </style>
-<style>#home #note:empty { visibility: hidden; }</style>
+<style>#home #note:empty { visibility: hidden; }
+  /* popups : panneau qui monte depuis le bas sur téléphone, centré sur grand écran */
+  .mmodal { place-items: end center; padding: 0; z-index: 2147483000; background: rgba(4, 6, 12, .66); }
+  .mmodal-box { width: min(480px, 100%); box-sizing: border-box; max-height: 92vh; max-height: 92dvh; overflow: auto; border-radius: 28px 28px 0 0; border: 0; background: #1b2030; color: #f3f5fa; padding: 22px 20px calc(22px + env(safe-area-inset-bottom, 0px)); gap: 12px; text-align: center; }
+  .mmodal-box h2 { font-size: 19px; }
+  .mmodal-box p { margin: 0; font-size: 14px; color: #aab0c4; }
+  .mm-ic { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: rgba(138, 180, 255, .16); color: var(--accent); }
+  .mm-ic.danger { background: rgba(255, 107, 129, .16); color: #ff6b81; }
+  .mm-ic svg, .mm-opt svg { width: 28px; height: 28px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mmodal-btns { flex-direction: column-reverse; gap: 10px; }
+  .mmodal-btns .btn { width: 100%; border-radius: 99px; padding: 14px; font-size: 15px; }
+  .mmodal-btns .btn.danger { background: #ff6b81; border-color: #ff6b81; color: #22060b; }
+  .mm-opt { display: flex; gap: 14px; align-items: center; text-align: start; padding: 14px; border-radius: 18px; border: 2px solid #343b54; color: var(--accent); cursor: pointer; }
+  .mm-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .mm-opt:has(input:checked) { border-color: var(--accent); background: rgba(138, 180, 255, .1); }
+  .mm-opt:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+  .mm-opt b { display: block; color: #f3f5fa; font-size: 15px; }
+  .mm-opt small { color: #aab0c4; font-size: 12.5px; }
+  @media (min-width: 720px) and (min-height: 560px) { .mmodal { place-items: center; padding: 16px; } .mmodal-box { border-radius: 24px; width: min(420px, 100%); } }
+</style>
 </head>
 <body>
 
@@ -2035,20 +2056,23 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
 
 <div class="mmodal" id="logout-modal" hidden>
   <div class="mmodal-box" role="alertdialog" aria-modal="true" aria-labelledby="logout-title">
+    <div class="mm-ic danger" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></div>
     <h2 id="logout-title" data-i18n="logout_q">Do you really want to log out?</h2>
+    <p data-i18n="logout_d">You can log back in at any time.</p>
     <div class="mmodal-btns">
       <button class="btn" id="logout-no" type="button" data-i18n="logout_no">Cancel</button>
-      <button class="btn primary" id="logout-yes" type="button" data-i18n="logout_yes">Log out</button>
+      <button class="btn primary danger" id="logout-yes" type="button" data-i18n="logout_yes">Log out</button>
     </div>
   </div>
 </div>
 
 <div class="mmodal" id="mode-modal" hidden>
   <div class="mmodal-box" role="dialog" aria-modal="true" aria-labelledby="mode-title">
+    <div class="mm-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div>
     <h2 id="mode-title" data-i18n="h_mode_title">How do you want to send this video?</h2>
     <fieldset class="modepick">
-      <label class="tchk"><input type="radio" name="mode-send" value="stream"> <span data-i18n="h_mode_stream">Live streaming: fast, with adjustable quality</span></label>
-      <label class="tchk"><input type="radio" name="mode-send" value="file"> <span data-i18n="h_mode_file">Full file: your friend gets the whole video, synced playback</span></label>
+      <label class="mm-opt"><input type="radio" name="mode-send" value="stream"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg><span><b data-i18n="h_mode_stream_t">Live streaming</b><small data-i18n="h_mode_stream_d">Starts fast, adjustable quality</small></span></label>
+      <label class="mm-opt"><input type="radio" name="mode-send" value="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6v20h12V6zM14 2v4h4M12 11v6M9 14l3 3 3-3"/></svg><span><b data-i18n="h_mode_file_t">Full file</b><small data-i18n="h_mode_file_d">Your friend gets the whole video</small></span></label>
     </fieldset>
     <div class="mmodal-btns">
       <button class="btn" id="mode-cancel" type="button" data-i18n="multi_cancel">Cancel</button>
@@ -2367,7 +2391,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
         <input type="file" id="t-file" accept="image/*" hidden>
       </div>
       <div class="tsec">
-        <p class="tmsg" id="t-msg" data-i18n="h_theme_msg">The room theme is the host&#x27;s: its colors and wallpaper are applied for all friends and saved on their device. Friends can&#x27;t change it during the session.</p>
+        <p class="tmsg" id="t-msg" data-i18n="h_theme_msg">Your theme and wallpaper are only visible to you: everyone in the room picks their own.</p>
         <div class="trow"><button class="btn small" id="t-reset" type="button" data-i18n="h_reset">Reset everything</button></div>
       </div>
     </div>
@@ -2382,7 +2406,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   </div>
 </div>
 <script src="js/i18n-early.js"></script>
-<script src="js/app-1.js?v=41ce3ded"></script>
+<script src="js/app-1.js?v=1486c76c"></script>
 
 <script src="js/devpanel.js?v=a380c1eb"></script>
 <script src="js/app-2.js?v=99b16a1c"></script>
@@ -2391,10 +2415,13 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
 <script src="js/wheel.js?v=ac0f65f9"></script>
 <script src="js/games.js?v=64e8448e"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=6fbe2679"></script>
-<script src="js/settings-drawer.js?v=b0770e9d"></script>
-<script src="js/friends.js?v=aee01314"></script>
-<script type="module" src="js/app-4-module.js?v=6b45e61b"></script>
+<script src="js/app-3.js?v=e975b728"></script>
+<script src="js/ticket.js?v=32157991"></script>
+<script src="js/ask.js?v=dd8e7d6b"></script>
+<script src="js/settings-drawer.js?v=8f9fe4a6"></script>
+<script src="js/push.js?v=c3e728d3"></script>
+<script src="js/friends.js?v=6c125041"></script>
+<script type="module" src="js/app-4-module.js?v=62fb9ffe"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
   #home .namefield input[type="text"] { flex: 0 1 auto; min-width: 0; padding-left: 2px; padding-right: 2px; }
